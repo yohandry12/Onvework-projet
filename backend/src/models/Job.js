@@ -59,7 +59,7 @@ const jobSchema = new mongoose.Schema(
     type: {
       type: String,
       required: [true, "Type de contrat requis"],
-      enum: ["freelance", "contract", "part-time", "full-time"],
+      enum: ["freelance", "contrat", "à temps partiel", "temps plein"],
       default: "freelance",
     },
     budget: {
@@ -144,8 +144,8 @@ const jobSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["draft", "published", "paused", "closed", "filled"],
-      default: "draft",
+      enum: ["pending", "published", "paused", "closed", "filled", "interview"],
+      default: "pending",
     },
     applicationCount: {
       type: Number,

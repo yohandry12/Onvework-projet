@@ -57,7 +57,6 @@ const Dashboard = () => {
   const { socket } = useSocket();
   const [recentActivity, setRecentActivity] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [openCreateJob, setOpenCreateJob] = useState(false);
 
   // Mettre la fonction de fetch dans un useCallback pour la stabilité
   const fetchDashboardData = useCallback(async () => {
@@ -76,6 +75,23 @@ const Dashboard = () => {
       setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    // Cette fonction sera appelée chaque fois que l'onglet du navigateur devient visible
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        console.log("Tab is visible, re-fetching dashboard data...");
+        fetchDashboardData();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    // Nettoyage de l'écouteur
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [fetchDashboardData]);
 
   useEffect(() => {
     if (user) {
@@ -108,7 +124,7 @@ const Dashboard = () => {
   const CandidateDashboard = () => (
     <div className="space-y-6">
       {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-center">
             <div className="flex-shrink-0">
@@ -132,20 +148,6 @@ const Dashboard = () => {
               <p className="text-sm font-medium text-gray-500">En attente</p>
               <p className="text-2xl font-bold text-gray-900">
                 {stats?.pendingApplications}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <div className="flex-shrink-0">
-              <CalendarIcon className="h-8 w-8 text-purple-500" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">Entretiens</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {stats?.interviewsScheduled}
               </p>
             </div>
           </div>
@@ -281,13 +283,13 @@ const Dashboard = () => {
           Actions rapides
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <button
+          <Link
             className="flex items-center p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 transition-colors"
-            onClick={() => setOpenCreateJob(true)}
+            to="/jobs/create"
           >
             <PlusIcon className="h-6 w-6 text-blue-500 mr-3" />
             <span className="text-gray-700">Publier une offre</span>
-          </button>
+          </Link>
           <Link
             to="/manage-applications"
             className="flex items-center p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-green-400 hover:bg-green-50 transition-colors"
@@ -312,10 +314,6 @@ const Dashboard = () => {
           </Link>
         </div>
       </div>
-
-      <Modal open={openCreateJob} onClose={() => setOpenCreateJob(false)}>
-        <CreateJob />
-      </Modal>
     </div>
   );
 

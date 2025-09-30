@@ -116,10 +116,15 @@ export const apiService = {
       const params = new URLSearchParams(filters).toString();
       return apiClient.get(`/jobs${params ? `?${params}` : ""}`);
     },
-    getMyJobs: () => apiClient.get("/jobs/my-jobs"),
+    getMyJobs: (params = {}) => {
+      const query = new URLSearchParams(params).toString();
+      return apiClient.get(`/jobs/my-jobs?${query}`);
+    },
     getById: (id) => apiClient.get(`/jobs/${id}`),
     create: (jobData) => apiClient.post("/jobs", jobData),
     update: (id, updates) => apiClient.put(`/jobs/${id}`, updates),
+    updateStatus: (id, status) =>
+      apiClient.patch(`/jobs/${id}/status`, { status }),
     delete: (id) => apiClient.delete(`/jobs/${id}`),
     search: (query, filters = {}) => {
       const params = new URLSearchParams({
@@ -133,33 +138,25 @@ export const apiService = {
   // API des candidatures
   applications: {
     create: (jobId, applicationData) => {
-      // FormData est la meilleure façon d'envoyer des données complexes, y compris des fichiers.
       const formData = new FormData();
 
-      // On ajoute chaque champ au FormData
-      Object.keys(applicationData).forEach((key) => {
-        const value = applicationData[key];
+      // 1. Ajouter la lettre de motivation
+      formData.append("coverLetter", applicationData.coverLetter);
 
-        if (key === "attachments" && value.length > 0) {
-          // Pour les fichiers, on les ajoute un par un
-          for (let i = 0; i < value.length; i++) {
-            formData.append("attachments", value[i]);
-          }
-        } else if (typeof value === "object" && value !== null) {
-          // Si une valeur est un objet (comme 'availability'), on la transforme en chaîne JSON
-          formData.append(key, JSON.stringify(value));
-        } else {
-          // Pour les autres champs, on les ajoute directement
-          formData.append(key, value);
+      // 2. Ajouter l'ID du client (nécessaire pour le modèle backend)
+      formData.append("client", applicationData.clientId);
+
+      // 3. Ajouter les fichiers (pièces jointes) s'il y en a
+      if (
+        applicationData.attachments &&
+        applicationData.attachments.length > 0
+      ) {
+        for (let i = 0; i < applicationData.attachments.length; i++) {
+          formData.append("attachments", applicationData.attachments[i]);
         }
-      });
+      }
 
-      // On envoie la requête avec le bon Content-Type que axios mettra automatiquement grâce à FormData
-      return apiClient.post(`/jobs/${jobId}/apply`, formData, {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      });
+      return apiClient.post(`/jobs/${jobId}/apply`, formData);
     },
 
     getByUser: (filters = {}) => {

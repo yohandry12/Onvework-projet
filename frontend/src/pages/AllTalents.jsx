@@ -292,6 +292,7 @@ const AllTalents = () => {
   const [totalPages, setTotalPages] = useState(1);
 
   const [selectedFreelancer, setSelectedFreelancer] = useState(null);
+  const [isModalLoading, setIsModalLoading] = useState(false);
 
   // Utilisation de useCallback pour optimiser la fonction de fetch
   const fetchTalents = useCallback(async (page, query) => {
@@ -339,8 +340,28 @@ const AllTalents = () => {
     }
   };
 
-  const handleViewProfile = (freelancerObject) => {
-    setSelectedFreelancer(freelancerObject);
+  const handleViewProfile = async (freelancerPreview) => {
+    // 1. Indiquer que la modale est en train de charger
+    setIsModalLoading(true);
+    setSelectedFreelancer(freelancerPreview); // On peut pré-remplir la modale avec les données de base
+
+    try {
+      // 2. APPEL CRUCIAL À L'API qui déclenche l'incrémentation du compteur
+      const response = await apiService.users.getProfile(freelancerPreview._id);
+
+      // 3. Mettre à jour la modale avec les données complètes et fraîches
+      if (response.success) {
+        setSelectedFreelancer(response.user);
+      } else {
+        setError("Impossible de charger le profil détaillé.");
+      }
+    } catch (err) {
+      setError("Une erreur est survenue lors du chargement du profil.");
+      console.error(err);
+    } finally {
+      // 4. Arrêter l'état de chargement de la modale
+      setIsModalLoading(false);
+    }
   };
 
   const handleCloseModal = () => {
@@ -383,7 +404,11 @@ const AllTalents = () => {
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
               {talents.map((talent) => (
-                <TalentCard key={talent._id} talent={talent} />
+                <TalentCard
+                  key={talent._id}
+                  talent={talent}
+                  onViewProfile={() => handleViewProfile(talent)}
+                />
               ))}
             </div>
             <PaginationControls

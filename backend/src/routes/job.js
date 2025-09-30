@@ -1,13 +1,11 @@
 const express = require("express");
 const { Job, User, Application } = require("../models");
-const { authenticateToken } = require("../middleware/auth");
+const { authenticateToken, requireRole } = require("../middleware/auth");
 const { logger } = require("../utils/logger");
 const multer = require("multer");
-const { uploadAttachments } = require("../middleware/upload");
+const upload = require("../middleware/upload");
 module.exports = function (io) {
   const router = express.Router();
-
-  // POST /api/jobs - Création d'une mission
 
   // GET /api/jobs - Remplacée par une version gérant la recherche, le filtrage et la pagination.
   router.get("/", async (req, res) => {
@@ -80,91 +78,187 @@ module.exports = function (io) {
         .json({ success: false, error: "Erreur chargement des missions" });
     }
   });
+  // POST /api/jobs - Création d'une mission
+  router.post(
+    "/",
+    authenticateToken,
+    requireRole("client", "admin"),
+    async (req, res) => {
+      try {
+        // 1. On déstructure EXPLICITEMENT les champs attendus du formulaire
+        const {
+          title,
+          description,
+          category,
+          type,
+          budget,
+          location,
+          requirements,
+          deadline,
+          startDate,
+          duration,
+          featured,
+          tags,
+          isUrgent,
+        } = req.body;
 
-  router.post("/", authenticateToken, async (req, res) => {
-    try {
-      if (req.user.role !== "client") {
-        return res
-          .status(403)
-          .json({ success: false, error: "Accès interdit" });
+        // 2. Validation serveur de base
+        if (!title || !description || !budget || !budget.min || !budget.max) {
+          return res
+            .status(400)
+            .json({ success: false, error: "Champs obligatoires manquants." });
+        }
+
+        // 3. On crée la nouvelle offre avec les données validées et contrôlées
+        const job = new Job({
+          title,
+          description,
+          category,
+          type,
+          budget: {
+            min: budget.min,
+            max: budget.max,
+            currency: budget.currency,
+          },
+          location,
+          requirements,
+          client: {
+            _id: req.user._id,
+            name: req.user.profile?.fullName || req.user.email,
+            company: req.user.profile?.company,
+            avatar: req.user.profile?.avatar,
+          },
+          status: "published", // Le statut est défini par le backend, pas par le client
+          deadline: deadline || null,
+          startDate: startDate || null,
+          duration,
+          featured,
+          tags,
+          isUrgent,
+        });
+
+        await job.save();
+        logger.info("Mission créée", {
+          jobId: job._id,
+          clientId: req.user._id,
+        });
+
+        // Émettre un événement pour notifier les utilisateurs
+        io.emit("new-job-posted", job);
+
+        res.status(201).json({ success: true, job });
+      } catch (error) {
+        // Gestion d'erreur améliorée
+        if (error.name === "ValidationError") {
+          const messages = Object.values(error.errors)
+            .map((err) => err.message)
+            .join(". ");
+          return res.status(400).json({ success: false, error: messages });
+        }
+        logger.error("Erreur création mission:", error);
+        res.status(500).json({
+          success: false,
+          error: "Erreur lors de la création de la mission",
+        });
       }
-      const jobData = req.body;
-      const job = new Job({
-        ...jobData,
-        // On crée l'objet client complet comme défini dans le schéma
-        client: {
-          _id: req.user._id,
-          name: req.user.profile?.fullName || req.user.email,
-          company: req.user.profile?.company,
-          avatar: req.user.profile?.avatar,
-        },
-        status: "published",
-      });
-      await job.save();
-      logger.info("Mission créée", { jobId: job._id, clientId: req.user._id });
-      res.status(201).json({ success: true, job });
-    } catch (error) {
-      logger.error("Erreur création mission:", error);
-      res.status(500).json({
-        success: false,
-        error: "Erreur lors de la création de la mission",
-      });
     }
-  });
+  );
 
   // ### NOUVELLE ROUTE : GET /api/jobs/my-jobs ###
-  // Récupère uniquement les offres publiées par le client actuellement authentifié.
+
   router.get("/my-jobs", authenticateToken, async (req, res) => {
     try {
       if (req.user.role !== "client") {
         return res.status(403).json({ success: false, error: "Accès refusé" });
       }
+
       const clientId = req.user._id;
+      const { page = 1, limit = 10, search = "", status = "" } = req.query;
+      const pageNumber = parseInt(page, 10);
+      const limitNumber = parseInt(limit, 10);
+      const skip = (pageNumber - 1) * limitNumber;
 
-      // 1. Trouver tous les jobs du client. .lean() est plus rapide car il ne renvoie que des objets JS bruts.
-      const clientJobs = await Job.find({ "client._id": clientId })
-        .sort({ createdAt: -1 })
-        .lean();
+      // --- ÉTAPE 1 : Obtenir les IDs des jobs du client ---
+      const clientJobIds = await Job.find({ "client._id": clientId }).distinct(
+        "_id"
+      );
 
-      // Si le client n'a pas de jobs, on renvoie un tableau vide.
-      if (clientJobs.length === 0) {
-        return res.json([]);
+      if (clientJobIds.length === 0) {
+        return res.json({
+          applications: [],
+          totalCount: 0,
+          totalPages: 0,
+          stats: { totalJobs: 0, pendingCount: 0, acceptedCount: 0 },
+        });
       }
 
-      // 2. Récupérer les IDs de tous ses jobs.
-      const jobIds = clientJobs.map((job) => job._id);
+      // --- CALCUL DES STATISTIQUES GLOBALES ---
+      const [pendingCount, acceptedCount] = await Promise.all([
+        Application.countDocuments({
+          job: { $in: clientJobIds },
+          status: "pending",
+        }),
+        Application.countDocuments({
+          job: { $in: clientJobIds },
+          status: "accepted",
+        }),
+      ]);
 
-      // 3. Trouver TOUTES les applications liées à ces jobs en UNE SEULE requête.
-      const applicationsForJobs = await Application.find({
-        job: { $in: jobIds },
-      })
-        .populate({
-          path: "candidate",
-          model: "User",
-          select: "profile",
-        })
-        .lean();
+      const stats = {
+        totalJobs: clientJobIds.length,
+        pendingCount,
+        acceptedCount,
+      };
 
-      // 4. Grouper les candidatures par job ID pour un accès facile.
-      const applicationsMap = {};
-      for (const app of applicationsForJobs) {
-        const jobId = app.job.toString();
-        if (!applicationsMap[jobId]) {
-          applicationsMap[jobId] = [];
-        }
-        applicationsMap[jobId].push(app);
+      // --- ÉTAPE 2 : Construire le filtre de base pour les candidatures ---
+      const applicationFilter = { job: { $in: clientJobIds } };
+
+      // Ajout du filtre par statut
+      if (status && status !== "all") {
+        applicationFilter.status = status;
       }
 
-      // 5. Attacher le tableau de candidatures correspondant à chaque job.
-      const jobsWithApplications = clientJobs.map((job) => {
-        const jobId = job._id.toString();
-        return {
-          ...job,
-          applications: applicationsMap[jobId] || [], // Attache les candidatures ou un tableau vide
+      // --- ÉTAPE 3 : Gérer la recherche de manière robuste ---
+      if (search) {
+        // On construit le filtre pour trouver les utilisateurs correspondants
+        const userSearchFilter = {
+          role: "candidate", // <-- CORRECTION CLÉ : On ne cherche QUE les candidats
+          $or: [
+            { "profile.firstName": { $regex: search, $options: "i" } },
+            { "profile.lastName": { $regex: search, $options: "i" } },
+            { "profile.profession": { $regex: search, $options: "i" } },
+          ],
         };
-      });
 
-      res.json(jobsWithApplications);
+        const userIds = await User.find(userSearchFilter).distinct("_id");
+
+        // Si la recherche ne trouve aucun candidat, on s'assure de renvoyer un résultat vide
+        if (userIds.length === 0) {
+          return res.json({ applications: [], totalCount: 0, totalPages: 0 });
+        }
+
+        // On ajoute le filtre sur l'ID du candidat au filtre principal
+        applicationFilter.candidate = { $in: userIds };
+      }
+
+      // --- ÉTAPE 4 : Compter et récupérer les candidatures ---
+      const totalCount = await Application.countDocuments(applicationFilter);
+      const totalPages = Math.ceil(totalCount / limitNumber);
+
+      const applications = await Application.find(applicationFilter)
+        .populate({ path: "candidate", model: "User", select: "profile" })
+        .populate({
+          path: "job",
+          model: "Job",
+          select: "title category status",
+        })
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limitNumber)
+        .lean();
+
+      // --- ÉTAPE 5 : Renvoyer la réponse correcte ---
+      res.json({ applications, totalCount, totalPages, stats });
     } catch (error) {
       logger.error("Erreur récupération des missions du client:", error);
       res.status(500).json({
@@ -173,6 +267,66 @@ module.exports = function (io) {
       });
     }
   });
+
+  // router.get("/my-jobs", authenticateToken, async (req, res) => {
+  //   try {
+  //     if (req.user.role !== "client") {
+  //       return res.status(403).json({ success: false, error: "Accès refusé" });
+  //     }
+  //     const clientId = req.user._id;
+
+  //     // 1. Trouver tous les jobs du client. .lean() est plus rapide car il ne renvoie que des objets JS bruts.
+  //     const clientJobs = await Job.find({ "client._id": clientId })
+  //       .sort({ createdAt: -1 })
+  //       .lean();
+
+  //     // Si le client n'a pas de jobs, on renvoie un tableau vide.
+  //     if (clientJobs.length === 0) {
+  //       return res.json([]);
+  //     }
+
+  //     // 2. Récupérer les IDs de tous ses jobs.
+  //     const jobIds = clientJobs.map((job) => job._id);
+
+  //     // 3. Trouver TOUTES les applications liées à ces jobs en UNE SEULE requête.
+  //     const applicationsForJobs = await Application.find({
+  //       job: { $in: jobIds },
+  //     })
+  //       .populate({
+  //         path: "candidate",
+  //         model: "User",
+  //         select: "profile",
+  //       })
+  //       .lean();
+
+  //     // 4. Grouper les candidatures par job ID pour un accès facile.
+  //     const applicationsMap = {};
+  //     for (const app of applicationsForJobs) {
+  //       const jobId = app.job.toString();
+  //       if (!applicationsMap[jobId]) {
+  //         applicationsMap[jobId] = [];
+  //       }
+  //       applicationsMap[jobId].push(app);
+  //     }
+
+  //     // 5. Attacher le tableau de candidatures correspondant à chaque job.
+  //     const jobsWithApplications = clientJobs.map((job) => {
+  //       const jobId = job._id.toString();
+  //       return {
+  //         ...job,
+  //         applications: applicationsMap[jobId] || [], // Attache les candidatures ou un tableau vide
+  //       };
+  //     });
+
+  //     res.json(jobsWithApplications);
+  //   } catch (error) {
+  //     logger.error("Erreur récupération des missions du client:", error);
+  //     res.status(500).json({
+  //       success: false,
+  //       error: "Erreur lors de la récupération de vos missions",
+  //     });
+  //   }
+  // });
 
   // GET /api/jobs/:jobId - Détail d'une mission
   router.get("/:jobId", async (req, res) => {
@@ -211,11 +365,11 @@ module.exports = function (io) {
   router.post(
     "/:jobId/apply",
     authenticateToken,
-    uploadAttachments.array("attachments", 5),
+    upload.array("attachments", 5),
     async (req, res) => {
       try {
         const { jobId } = req.params;
-        const { coverLetter, availability, proposedRate } = req.body;
+        const { coverLetter } = req.body;
         const candidateId = req.user._id;
 
         // 1. Vérifier que le job existe
@@ -239,7 +393,7 @@ module.exports = function (io) {
         }
 
         // 3. Traiter les pièces jointes
-        const attachments = req.files.map((file) => ({
+        const attachments = (req.files || []).map((file) => ({
           filename: file.filename,
           originalName: file.originalname,
           path: file.path,
@@ -251,9 +405,8 @@ module.exports = function (io) {
         const newApplication = new Application({
           job: jobId,
           candidate: candidateId,
+          client: job.client._id,
           coverLetter: coverLetter,
-          availability: JSON.parse(availability),
-          proposedRate: JSON.parse(proposedRate),
           attachments: attachments,
           status: "pending", // Le statut par défaut est déjà "pending" dans le schéma
         });
@@ -344,72 +497,73 @@ module.exports = function (io) {
       const { employeeId, message } = req.body;
       const employerId = req.user._id;
 
-      const job = await Job.findById(jobId).populate(
-        "applications.candidate",
-        "profile email role"
-      );
-
+      // 1. Vérifier que le job existe
+      const job = await Job.findById(jobId).lean();
       if (!job) {
         return res
           .status(404)
           .json({ success: false, error: "Mission introuvable" });
       }
 
-      // Vérifier que l'utilisateur est bien l'employeur
+      // 2. Vérifier que l'utilisateur est bien le client du job
       if (String(job.client._id) !== String(employerId)) {
         return res
           .status(403)
           .json({ success: false, error: "Accès interdit" });
       }
 
-      // Vérifier que l'employé a postulé et a été accepté
-      const application = job.applications.find((app) => {
-        const candidateId = app.candidate._id
-          ? app.candidate._id
-          : app.candidate;
-        return (
-          mongoose.Types.ObjectId(employeeId).equals(candidateId) &&
-          app.status === "accepted"
-        );
-      });
+      // 3. Vérifier que l'employé a bien postulé et a été accepté
+      const application = await Application.findOne({
+        job: jobId,
+        candidate: employeeId,
+        status: "accepted",
+      }).populate("candidate", "profile email role");
 
-      // Ajouter la recommandation
-      job.recommendations.push({
-        employee: employeeId,
-        employer: employerId,
-        message,
-        createdAt: new Date(),
-      });
-      await job.save();
-
-      // Mettre à jour le badge de l'employé (progression bronze → argent → or)
-      const user = await User.findById(employeeId);
-      if (user) {
-        // Compter le nombre de recommandations
-        const totalRecs = await Job.countDocuments({
-          "recommendations.employee": employeeId,
+      if (!application) {
+        return res.status(400).json({
+          success: false,
+          error: "Cet employé n'a pas été accepté pour cette mission",
         });
-        let newBadge = "Bronze";
-        if (totalRecs >= 15) newBadge = "Or";
-        else if (totalRecs >= 5) newBadge = "Argent";
-        user.profile.recommendationBadge = newBadge;
-        await user.save();
-        // --- DÉBUT DE LA LOGIQUE DE NOTIFICATION ---
-        const notificationData = {
-          newBadge: user.profile.recommendationBadge,
-          employerName: job.client.name, // Nom de l'entreprise ou du client
-        };
-
-        // Émettre un événement vers la room privée du candidat
-        io.to(employeeId).emit("recommendation-received", notificationData);
-        // --- FIN DE LA LOGIQUE DE NOTIFICATION ---
       }
 
-      logger.info("Nouvelle recommandation", { jobId, employeeId, badge });
+      // 4. Ajouter la recommandation dans le job
+      await Job.findByIdAndUpdate(jobId, {
+        $push: {
+          recommendations: {
+            employee: employeeId,
+            employer: employerId,
+            message,
+            createdAt: new Date(),
+          },
+        },
+      });
+
+      // 5. Mettre à jour le badge du candidat
+      const totalRecs = await Job.countDocuments({
+        "recommendations.employee": employeeId,
+      });
+
+      let newBadge = "Bronze";
+      if (totalRecs >= 15) newBadge = "Or";
+      else if (totalRecs >= 5) newBadge = "Argent";
+
+      const user = await User.findById(employeeId);
+      if (user) {
+        user.profile.recommendationBadge = newBadge;
+        await user.save();
+
+        // Notification temps réel
+        io.to(employeeId).emit("recommendation-received", {
+          newBadge,
+          employerName: job.client.name,
+        });
+      }
+
+      logger.info("Nouvelle recommandation", { jobId, employeeId, newBadge });
       res.json({
         success: true,
         message: "Recommandation enregistrée",
-        badge: badge || "Bronze",
+        badge: newBadge,
       });
     } catch (error) {
       logger.error("Erreur recommandation:", error);
@@ -418,6 +572,76 @@ module.exports = function (io) {
         .json({ success: false, error: "Erreur lors de la recommandation" });
     }
   });
+
+  router.patch(
+    "/:id/status",
+    authenticateToken,
+    requireRole("client", "admin"),
+    async (req, res) => {
+      try {
+        const { id } = req.params;
+        let { status } = req.body;
+        const clientId = req.user._id;
+
+        // Normalisation : accepter 'completed' côté client mais mapper sur un statut valide
+        const aliasMap = {
+          completed: "filled", // <-- choisis 'filled' ou 'closed' selon sémantique
+          done: "filled",
+          finished: "filled",
+        };
+
+        if (aliasMap[status]) {
+          status = aliasMap[status];
+        }
+
+        // Validation du statut reçu (valeurs côté API)
+        const allowedStatus = [
+          "published",
+          "pending",
+          "filled",
+          "archived",
+          "paused",
+          "closed",
+          "interview",
+        ];
+        if (!status || !allowedStatus.includes(status)) {
+          return res
+            .status(400)
+            .json({ success: false, error: "Statut invalide." });
+        }
+
+        // suite inchangée...
+        const job = await Job.findById(id);
+        if (!job) {
+          return res
+            .status(404)
+            .json({ success: false, error: "Mission non trouvée." });
+        }
+
+        if (
+          job.client._id.toString() !== clientId.toString() &&
+          req.user.role !== "admin"
+        ) {
+          return res
+            .status(403)
+            .json({ success: false, error: "Accès non autorisé." });
+        }
+
+        job.status = status;
+        const updatedJob = await job.save();
+
+        logger.info("Statut de la mission mis à jour", {
+          jobId: id,
+          newStatus: status,
+        });
+
+        res.json({ success: true, job: updatedJob });
+      } catch (error) {
+        logger.error("Erreur mise à jour statut mission:", error);
+        res.status(500).json({ success: false, error: "Erreur serveur." });
+      }
+    }
+  );
 
   return router;
 };

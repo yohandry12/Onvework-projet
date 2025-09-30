@@ -426,6 +426,7 @@ const Home = () => {
   const [loadingJobs, setLoadingJobs] = useState(true);
   const [loadingFreelancers, setLoadingFreelancers] = useState(true);
   const [selectedFreelancer, setSelectedFreelancer] = useState(null);
+  const [isModalLoading, setIsModalLoading] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -461,8 +462,23 @@ const Home = () => {
   }, []);
 
   // --- FONCTIONS POUR GÉRER LE MODAL ---
-  const handleViewProfile = (freelancerObject) => {
-    setSelectedFreelancer(freelancerObject);
+  const handleViewProfile = async (freelancerPreview) => {
+    setIsModalLoading(true);
+    setSelectedFreelancer(freelancerPreview); // Affiche la modale avec les données de base
+
+    try {
+      // APPEL API qui déclenche l'incrémentation du compteur !
+      const response = await apiService.users.getProfile(freelancerPreview._id);
+
+      if (response.success) {
+        // Met à jour la modale avec les données complètes et fraîches
+        setSelectedFreelancer(response.user);
+      }
+    } catch (error) {
+      console.error("Erreur lors du chargement du profil détaillé:", error);
+    } finally {
+      setIsModalLoading(false);
+    }
   };
 
   const handleCloseModal = () => {
@@ -663,12 +679,12 @@ const Home = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
               {loadingFreelancers
                 ? [1, 2, 3].map((n) => <CardSkeleton key={n} />)
-                : topFreelancers.map((user) => (
+                : topFreelancers.map((freelancer) => (
                     // L'APPEL ONCLICK PASSE L'OBJET 'user' ENTIER
                     <FreelancerCard
-                      key={user._id}
-                      user={user}
-                      onViewProfile={() => handleViewProfile(user)}
+                      key={freelancer._id}
+                      user={freelancer}
+                      onViewProfile={() => handleViewProfile(freelancer)}
                     />
                   ))}
             </div>

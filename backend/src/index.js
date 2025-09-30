@@ -19,6 +19,7 @@ const jobRoutes = require("./routes/job");
 const applicationsRouter = require("./routes/applications");
 const dashboardRouter = require("./routes/dashboard");
 const userRoutes = require("./routes/users");
+const filesRouter = require("./routes/files");
 // const uploadRoutes = require('./routes/upload');
 
 // --- CORRECTION: Centraliser la liste des origines autorisées ---
@@ -99,8 +100,9 @@ app.get("/api/health", (req, res) => {
 app.use("/api/auth", authLimiter, authRoutes);
 app.use("/api/jobs", jobRoutes(io));
 app.use("/api/applications", applicationsRouter(io));
-app.use("/api/dashboard", dashboardRouter);
-app.use("/api/users", userRoutes);
+app.use("/api/dashboard", dashboardRouter(io));
+app.use("/api/users", userRoutes(io));
+app.use("/api/files", filesRouter);
 // WebSocket pour notifications temps réel
 io.on("connection", (socket) => {
   logger.info("Utilisateur connecté:", socket.id);

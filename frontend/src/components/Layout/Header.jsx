@@ -19,7 +19,7 @@ const Header = () => {
           </Link>
 
           {/* Navigation */}
-          <nav className="hidden md:flex items-center space-x-8">
+          <nav className="hidden md:flex items-center space-x-6">
             <NavLink
               to="/"
               className={({ isActive }) =>
@@ -31,6 +31,17 @@ const Header = () => {
               Accueil
             </NavLink>
             <NavLink
+              to="/talents"
+              className={({ isActive }) =>
+                isActive
+                  ? "text-blue-600 font-medium"
+                  : "text-gray-600 hover:text-gray-900"
+              }
+            >
+              Nos Talents
+            </NavLink>
+
+            <NavLink
               to="/jobs"
               className={({ isActive }) =>
                 isActive
@@ -38,7 +49,7 @@ const Header = () => {
                   : "text-gray-600 hover:text-gray-900"
               }
             >
-              Offres d'emploi
+              Trouver des missions
             </NavLink>
           </nav>
 

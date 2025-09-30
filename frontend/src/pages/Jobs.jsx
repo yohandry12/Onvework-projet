@@ -41,14 +41,16 @@ const JobCard = ({ job, onApply }) => (
     <div className="flex justify-between items-center border-t pt-4">
       <div className="flex items-center gap-4">
         <p className="text-lg font-bold text-blue-600">
-          {job.budget?.max || "N/A"} Fcfa
+          {`${job.budget?.min || ""} - ${job.budget?.max || "N/A"} ${
+            job.budget?.currency || ""
+          }`}
         </p>
         <p className="text-sm text-gray-500">
-          {job.applications?.length || 0} Candidature (s)
+          {job.applicationCount || 0} Candidature (s)
         </p>
       </div>
       <button
-        onClick={() => onApply(job._id)}
+        onClick={() => onApply(job)}
         className="bg-gray-800 text-white font-semibold px-6 py-2 rounded-lg hover:bg-gray-900 transition-colors"
       >
         Postuler
@@ -338,7 +340,8 @@ const Jobs = () => {
 
       {activeJobToApply && (
         <ApplicationForm
-          jobId={activeJobToApply}
+          jobId={activeJobToApply._id}
+          client={activeJobToApply.client}
           onClose={() => setActiveJobToApply(null)}
           onSubmitted={() => {
             alert("Candidature envoyée avec succès !");

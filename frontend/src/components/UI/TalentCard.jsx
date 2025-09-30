@@ -1,5 +1,4 @@
 import React from "react";
-import { Link } from "react-router-dom";
 import { MailIcon, BriefcaseIcon } from "@heroicons/react/outline";
 
 // Un petit utilitaire pour obtenir les codes de pays pour les drapeaux
@@ -21,14 +20,17 @@ const getCountryCode = (countryName) => {
   return countryMap[countryName] || null;
 };
 
-const TalentCard = ({ talent }) => {
+const TalentCard = ({ talent, onViewProfile }) => {
   const { profile } = talent;
   const countryCode = getCountryCode(profile.location?.country);
   const fullName =
     profile.fullName || `${profile.firstName} ${profile.lastName}`;
 
   return (
-    <div className="bg-white rounded-2xl shadow-md p-6 flex flex-col items-center text-center hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative group">
+    <div
+      onClick={onViewProfile}
+      className="bg-white rounded-2xl shadow-md p-6 flex flex-col items-center text-center hover:shadow-xl hover:-translate-y-1 transition-all duration-300 relative group cursor-pointer"
+    >
       {/* Bouton Options */}
       <button className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">
         <svg
@@ -78,17 +80,8 @@ const TalentCard = ({ talent }) => {
       {/* Email */}
       <div className="flex items-center gap-2 text-sm text-gray-600 mt-2">
         <MailIcon className="w-5 h-5 text-gray-400" />
-        <a href={`mailto:${talent.email}`} className="hover:text-purple-600">
-          {talent.email}
-        </a>
+        <span className="text-gray-600">{talent.email}</span>
       </div>
-
-      {/* Lien vers le profil (couvre toute la carte pour une meilleure UX) */}
-      <Link
-        to={`/profile/${talent._id}`}
-        className="absolute inset-0"
-        aria-label={`View profile for ${fullName}`}
-      />
     </div>
   );
 };

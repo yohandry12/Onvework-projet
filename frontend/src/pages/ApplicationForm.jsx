@@ -4,10 +4,6 @@ import { apiService } from "../services/api";
 const ApplicationForm = ({ jobId, onClose, onSubmitted }) => {
   const [formData, setFormData] = useState({
     coverLetter: "",
-    startDate: "",
-    hoursPerWeek: "35",
-    rateAmount: "",
-    rateType: "hourly",
     attachments: [],
   });
   const [error, setError] = useState("");
@@ -30,10 +26,7 @@ const ApplicationForm = ({ jobId, onClose, onSubmitted }) => {
       setError("Votre lettre de motivation doit faire au moins 50 caractères.");
       return false;
     }
-    if (!formData.startDate) {
-      setError("Veuillez indiquer votre date de début de disponibilité.");
-      return false;
-    }
+
     return true;
   };
 
@@ -46,15 +39,6 @@ const ApplicationForm = ({ jobId, onClose, onSubmitted }) => {
 
     const payload = {
       coverLetter: formData.coverLetter,
-      availability: {
-        startDate: formData.startDate,
-        hoursPerWeek: Number(formData.hoursPerWeek),
-      },
-      proposedRate: {
-        amount: Number(formData.rateAmount),
-        type: formData.rateType,
-        currency: "FCFA", // Vous pouvez le rendre dynamique si besoin
-      },
       attachments: formData.attachments,
     };
 
@@ -102,66 +86,6 @@ const ApplicationForm = ({ jobId, onClose, onSubmitted }) => {
                 placeholder="Présentez-vous et expliquez pourquoi vous êtes le candidat idéal..."
                 required
               />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label htmlFor="startDate" className="block font-semibold mb-1">
-                  Disponible à partir du *
-                </label>
-                <input
-                  type="date"
-                  id="startDate"
-                  name="startDate"
-                  value={formData.startDate}
-                  onChange={handleChange}
-                  className="w-full p-2 border rounded-md"
-                  required
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="hoursPerWeek"
-                  className="block font-semibold mb-1"
-                >
-                  Heures par semaine
-                </label>
-                <input
-                  type="number"
-                  id="hoursPerWeek"
-                  name="hoursPerWeek"
-                  value={formData.hoursPerWeek}
-                  onChange={handleChange}
-                  className="w-full p-2 border rounded-md"
-                  placeholder="Ex: 35"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block font-semibold mb-1">
-                Votre tarif proposé
-              </label>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  name="rateAmount"
-                  value={formData.rateAmount}
-                  onChange={handleChange}
-                  className="w-full p-2 border rounded-md"
-                  placeholder="Ex: 50000"
-                />
-                <select
-                  name="rateType"
-                  value={formData.rateType}
-                  onChange={handleChange}
-                  className="p-2 border rounded-md bg-gray-50"
-                >
-                  <option value="hourly">par heure</option>
-                  <option value="fixed">forfaitaire</option>
-                  <option value="daily">par jour</option>
-                </select>
-              </div>
             </div>
 
             <div>
