@@ -1,50 +1,33 @@
 // src/components/JobsHeader.jsx
-import React, { useMemo } from "react";
-import { CheckCircleIcon } from "@heroicons/react/solid"; // ou outline si tu préfères
+import React from "react";
 import PropTypes from "prop-types";
 
-/**
- * JobsHeader
- * Props:
- *  - jobs: array of job objects
- *  - stats: { totalApplications, pending, accepted } (any missing => 0)
- *  - selectedJobId: optional id of job to display detailed header (falls back to first job)
- */
 const plural = (n, singular, pluralForm) =>
   n > 1 ? pluralForm || `${singular}s` : singular;
 
+// --- COMPOSANT MIS À JOUR ---
 export default function JobsHeader({
-  jobs = [],
+  jobsCount = 0, // <-- Changement 1: Accepter 'jobsCount' (un nombre) au lieu de 'jobs' (un tableau)
   stats = {},
-  selectedJobId = null,
 }) {
   const safeStats = {
-    totalApplications: stats.totalApplications ?? stats.totalApplications ?? 0,
+    totalApplications: stats.totalApplications ?? 0,
     pending: stats.pending ?? 0,
     accepted: stats.accepted ?? 0,
   };
 
-  // pick job to display in the detailed header (if any)
-  const selectedJob = useMemo(() => {
-    if (!jobs || jobs.length === 0) return null;
-    if (selectedJobId)
-      return (
-        jobs.find((j) => String(j._id || j.id) === String(selectedJobId)) ||
-        jobs[0]
-      );
-    return jobs[0];
-  }, [jobs, selectedJobId]);
+  // Changement 2: La logique 'selectedJob' n'est plus nécessaire dans ce header, on la supprime pour plus de clarté.
 
   return (
     <header className="bg-white border-b border-gray-200">
       <div className="max-w-7xl mx-auto px-6 py-6">
-        {/* Stats bar */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex flex-wrap items-center gap-6 text-sm">
             <div className="flex items-center gap-2">
               <div className="w-2 h-2 bg-gray-400 rounded-full" />
               <span className="font-medium">
-                {jobs.length} {plural(jobs.length, "offre")}
+                {/* <-- Changement 3: Utiliser la prop 'jobsCount' directement --> */}
+                {jobsCount} {plural(jobsCount, "offre")}
               </span>
             </div>
 
@@ -79,7 +62,6 @@ export default function JobsHeader({
 }
 
 JobsHeader.propTypes = {
-  jobs: PropTypes.array,
+  jobsCount: PropTypes.number,
   stats: PropTypes.object,
-  selectedJobId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
 };

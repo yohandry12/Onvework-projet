@@ -61,97 +61,102 @@ module.exports = function (io) {
       }
 
       // --- LOGIQUE POUR LE CLIENT ---
-      else if (req.user.role === "client") {
-        // On lance plusieurs requêtes en parallèle pour la performance
-        const [jobStats, applicationStats] = await Promise.all([
-          // Requête 1: Compter les offres actives et les vues
-          Job.aggregate([
-            { $match: { "client._id": userId } },
-            {
-              $group: {
-                _id: null,
-                activeJobs: {
-                  $sum: { $cond: [{ $eq: ["$status", "published"] }, 1, 0] },
-                },
-                jobViews: { $sum: "$viewCount" },
-              },
-            },
-          ]),
-
-          // Requête 2: Compter les candidatures et leurs statuts
-          Application.aggregate([
-            { $match: { client: userId } },
-            {
-              $group: {
-                _id: "$status",
-                count: { $sum: 1 },
-              },
-            },
-          ]),
-        ]);
-
-        // On traite les résultats de la requête des candidatures
-        const appStatsMap = applicationStats.reduce((acc, current) => {
-          acc[current._id] = current.count;
-          return acc;
-        }, {});
-
-        // On construit l'objet de statistiques final
-        stats = {
-          activeJobs: jobStats[0]?.activeJobs || 0,
-          jobViews: jobStats[0]?.jobViews || 0,
-          totalApplications: Object.values(appStatsMap).reduce(
-            (sum, count) => sum + count,
-            0
-          ),
-          pendingApplications: appStatsMap.pending || 0,
-          hiredCandidates: appStatsMap.accepted || 0, // 'accepted' correspond à embauché
-          // Vous pouvez ajouter d'autres statuts si besoin
-          interviewsScheduled: appStatsMap.interview || 0,
-        };
-      }
-
       // else if (req.user.role === "client") {
-
-      //   const [
-      //     totalJobs,      // Compte total des missions
-      //     jobAggregation, // Pour agréger les vues
-      //     applicationStats // Pour les stats des candidatures
-      //   ] = await Promise.all([
-
-      //     // REQUÊTE 1 (CHANGEMENT CLÉ) : Compter simplement toutes les missions du client.
-      //     Job.countDocuments({ "client._id": userId }),
-
-      //     // REQUÊTE 2 : Agréger le nombre total de vues sur toutes les missions.
+      //   // On lance plusieurs requêtes en parallèle pour la performance
+      //   const [jobStats, applicationStats] = await Promise.all([
+      //     // Requête 1: Compter les offres actives et les vues
       //     Job.aggregate([
       //       { $match: { "client._id": userId } },
-      //       { $group: { _id: null, totalViews: { $sum: "$viewCount" } } },
+      //       {
+      //         $group: {
+      //           _id: null,
+      //           activeJobs: {
+      //             $sum: { $cond: [{ $eq: ["$status", "published"] }, 1, 0] },
+      //           },
+      //           jobViews: { $sum: "$viewCount" },
+      //         },
+      //       },
       //     ]),
 
-      //     // REQUÊTE 3 : Agréger les statuts des candidatures (inchangée).
+      //     // Requête 2: Compter les candidatures et leurs statuts
       //     Application.aggregate([
       //       { $match: { client: userId } },
-      //       { $group: { _id: "$status", count: { $sum: 1 } } },
+      //       {
+      //         $group: {
+      //           _id: "$status",
+      //           count: { $sum: 1 },
+      //         },
+      //       },
       //     ]),
       //   ]);
 
+      //   // On traite les résultats de la requête des candidatures
       //   const appStatsMap = applicationStats.reduce((acc, current) => {
       //     acc[current._id] = current.count;
       //     return acc;
       //   }, {});
 
-      //   // On construit l'objet de statistiques final avec les bonnes données.
+      //   // On construit l'objet de statistiques final
       //   stats = {
-      //     // "activeJobs" est renommé sémantiquement en "totalJobs"
-      //     // pour mieux correspondre à ce qu'on affiche.
-      //     activeJobs: totalJobs, // <-- Utilise le nouveau décompte simple et correct.
-      //     jobViews: jobAggregation[0]?.totalViews || 0,
-      //     totalApplications: Object.values(appStatsMap).reduce((s, c) => s + c, 0),
+      //     activeJobs: jobStats[0]?.activeJobs || 0,
+      //     jobViews: jobStats[0]?.jobViews || 0,
+      //     totalApplications: Object.values(appStatsMap).reduce(
+      //       (sum, count) => sum + count,
+      //       0
+      //     ),
       //     pendingApplications: appStatsMap.pending || 0,
-      //     hiredCandidates: appStatsMap.accepted || 0,
+      //     hiredCandidates: appStatsMap.accepted || 0, // 'accepted' correspond à embauché
+      //     // Vous pouvez ajouter d'autres statuts si besoin
       //     interviewsScheduled: appStatsMap.interview || 0,
       //   };
       // }
+      else if (req.user.role === "client") {
+        const [
+          totalJobs, // Compte total des missions
+          completedJobsCount,
+          jobAggregation, // Pour agréger les vues
+          applicationStats, // Pour les stats des candidatures
+        ] = await Promise.all([
+          // REQUÊTE 1 (CHANGEMENT CLÉ) : Compter simplement toutes les missions du client.
+          Job.countDocuments({ "client._id": userId }),
+
+          // REQUÊTE 2 (NOUVEAU) : Compter uniquement les missions terminées
+          Job.countDocuments({ "client._id": userId, status: "filled" }),
+
+          // REQUÊTE 2 : Agréger le nombre total de vues sur toutes les missions.
+          Job.aggregate([
+            { $match: { "client._id": userId } },
+            { $group: { _id: null, totalViews: { $sum: "$viewCount" } } },
+          ]),
+
+          // REQUÊTE 3 : Agréger les statuts des candidatures (inchangée).
+          Application.aggregate([
+            { $match: { client: userId } },
+            { $group: { _id: "$status", count: { $sum: 1 } } },
+          ]),
+        ]);
+
+        const appStatsMap = applicationStats.reduce((acc, current) => {
+          acc[current._id] = current.count;
+          return acc;
+        }, {});
+
+        // On construit l'objet de statistiques final avec les bonnes données.
+        stats = {
+          // "activeJobs" est renommé sémantiquement en "totalJobs"
+          // pour mieux correspondre à ce qu'on affiche.
+          activeJobs: totalJobs, // <-- Utilise le nouveau décompte simple et correct.
+          completedJobs: completedJobsCount,
+          jobViews: jobAggregation[0]?.totalViews || 0,
+          totalApplications: Object.values(appStatsMap).reduce(
+            (s, c) => s + c,
+            0
+          ),
+          pendingApplications: appStatsMap.pending || 0,
+          hiredCandidates: appStatsMap.accepted || 0,
+          interviewsScheduled: appStatsMap.interview || 0,
+        };
+      }
 
       // --- LOGIQUE POUR L'ADMINISTRATEUR ---
       else if (req.user.role === "admin") {

@@ -308,7 +308,7 @@ export default function ManageApplications() {
                     </span>
                   </div>
                   <div className="col-span-2">
-                    {isMissionFinished && app.status === "filled" ? (
+                    {isMissionFinished && app.status === "accepted" ? (
                       <span className="inline-flex items-center px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
                         TERMINÉE
                       </span>

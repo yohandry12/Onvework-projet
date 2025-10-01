@@ -8,9 +8,94 @@ module.exports = function (io) {
   const router = express.Router();
 
   // GET /api/jobs - Remplacée par une version gérant la recherche, le filtrage et la pagination.
+  // router.get("/", async (req, res) => {
+  //   try {
+  //     // 1. Récupérer tous les filtres possibles depuis l'URL
+  //     const {
+  //       search,
+  //       category,
+  //       experienceLevel, // Nouveau
+  //       projectType, // Nouveau
+  //       minBudget, // Nouveau
+  //       maxBudget, // Nouveau
+  //       page = 1,
+  //       limit = 10,
+  //     } = req.query;
+
+  //     // 1. Calculer la date d'il y a un mois
+  //     const oneMonthAgo = new Date();
+  //     oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+
+  //     // 2. Construire l'objet de filtre dynamique
+  //     const filter = {
+  //       $or: [
+  //         { status: "published" },
+  //         { status: "filled", updatedAt: { $gte: oneMonthAgo } }, // 'updatedAt' est mis à jour quand le statut change
+  //       ],
+  //     };
+
+  //     const queryConditions = [filter];
+
+  //     if (search) {
+  //       queryConditions.push({
+  //         $or: [
+  //           { title: { $regex: search, $options: "i" } },
+  //           { description: { $regex: search, $options: "i" } },
+  //           { "requirements.skills": { $regex: search, $options: "i" } },
+  //         ],
+  //       });
+  //     }
+  //     if (category) {
+  //       // Si plusieurs catégories sont envoyées (ex: "cat1,cat2"), on les gère
+  //       filter.category = { $in: category.split(",") };
+  //     }
+  //     if (experienceLevel) {
+  //       filter["requirements.experience"] = { $in: experienceLevel.split(",") };
+  //     }
+  //     if (projectType) {
+  //       filter.type = projectType; // 'Hourly' ou 'Fixed Price'
+  //     }
+
+  //     // Gérer le budget
+  //     if (minBudget || maxBudget) {
+  //       filter["budget.max"] = {};
+  //       if (minBudget) filter["budget.max"].$gte = parseInt(minBudget, 10);
+  //       if (maxBudget) filter["budget.max"].$lte = parseInt(maxBudget, 10);
+  //     }
+
+  //     const finalFilter = { $and: queryConditions };
+
+  //     // 3. Gérer la pagination
+  //     const pageNumber = parseInt(page, 10);
+  //     const limitNumber = parseInt(limit, 10);
+  //     const skip = (pageNumber - 1) * limitNumber;
+
+  //     // 4. Exécuter la requête
+  //     const jobs = await Job.find(filter)
+  //       .populate({
+  //         path: "client._id",
+  //         model: "User",
+  //         select: "profile.company profile.fullName",
+  //       })
+  //       .sort({ createdAt: -1 })
+  //       .skip(skip)
+  //       .limit(limitNumber);
+
+  //     // Compter le nombre total de résultats pour l'affichage
+  //     const totalResults = await Job.countDocuments(filter);
+
+  //     // On renvoie les jobs ET le nombre total de résultats
+  //     res.json({ jobs, totalResults });
+  //   } catch (error) {
+  //     logger.error("Erreur chargement jobs:", error);
+  //     res
+  //       .status(500)
+  //       .json({ success: false, error: "Erreur chargement des missions" });
+  //   }
+  // });
+
   router.get("/", async (req, res) => {
     try {
-      // 1. Récupérer tous les filtres possibles depuis l'URL
       const {
         search,
         category,
@@ -22,57 +107,90 @@ module.exports = function (io) {
         limit = 10,
       } = req.query;
 
-      // 2. Construire l'objet de filtre dynamique
-      const filter = { status: "published" };
-
-      if (search) {
-        filter.$or = [
-          { title: { $regex: search, $options: "i" } },
-          { description: { $regex: search, $options: "i" } },
-          { "requirements.skills": { $regex: search, $options: "i" } },
-        ];
-      }
-      if (category) {
-        // Si plusieurs catégories sont envoyées (ex: "cat1,cat2"), on les gère
-        filter.category = { $in: category.split(",") };
-      }
-      if (experienceLevel) {
-        filter["requirements.experience"] = { $in: experienceLevel.split(",") };
-      }
-      if (projectType) {
-        filter.type = projectType; // 'Hourly' ou 'Fixed Price'
-      }
-
-      // Gérer le budget
-      if (minBudget || maxBudget) {
-        filter["budget.max"] = {};
-        if (minBudget) filter["budget.max"].$gte = parseInt(minBudget, 10);
-        if (maxBudget) filter["budget.max"].$lte = parseInt(maxBudget, 10);
-      }
-
-      // 3. Gérer la pagination
+      // --- CORRECTION : Définir la pagination AVANT de l'utiliser ---
       const pageNumber = parseInt(page, 10);
       const limitNumber = parseInt(limit, 10);
       const skip = (pageNumber - 1) * limitNumber;
 
-      // 4. Exécuter la requête
-      const jobs = await Job.find(filter)
-        .populate({
-          path: "client._id",
-          model: "User",
-          select: "profile.company profile.fullName",
-        })
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limitNumber);
+      // --- CONSTRUCTION DE LA PIPELINE D'AGRÉGATION ---
+      const pipeline = [];
 
-      // Compter le nombre total de résultats pour l'affichage
-      const totalResults = await Job.countDocuments(filter);
+      // Étape 1: Filtrage initial
+      const oneMonthAgo = new Date();
+      oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+      const matchStage = {
+        $match: {
+          $or: [
+            { status: "published" },
+            { status: "filled", updatedAt: { $gte: oneMonthAgo } },
+          ],
+        },
+      };
+      if (search) {
+        // Pour la recherche plein texte, on doit l'intégrer différemment
+        // Assurons-nous que l'index texte existe sur votre schéma Job
+        matchStage.$match.$text = { $search: search };
+      }
+      if (category) {
+        matchStage.$match.category = { $in: category.split(",") };
+      }
+      if (experienceLevel) {
+        matchStage.$match["requirements.experience"] = {
+          $in: experienceLevel.split(","),
+        };
+      }
+      pipeline.push(matchStage);
 
-      // On renvoie les jobs ET le nombre total de résultats
-      res.json({ jobs, totalResults });
+      // Étape 2: Jointure avec la collection 'applications' pour compter
+      pipeline.push({
+        $lookup: {
+          from: "applications",
+          localField: "_id",
+          foreignField: "job",
+          as: "jobApplications",
+        },
+      });
+
+      // Étape 3: Ajouter le champ 'applicationCount' dynamiquement
+      pipeline.push({
+        $addFields: {
+          applicationCount: { $size: "$jobApplications" },
+        },
+      });
+
+      // Étape 4: Supprimer le champ de jointure qui est lourd et inutile
+      pipeline.push({
+        $project: {
+          jobApplications: 0,
+        },
+      });
+
+      // Étape 5: Gérer le tri
+      pipeline.push({ $sort: { createdAt: -1 } });
+
+      // Pour compter le total, on a besoin d'une pipeline séparée sans la pagination
+      const countPipeline = [...pipeline, { $count: "totalResults" }];
+
+      // On ajoute la pagination à la pipeline principale (maintenant 'skip' est défini)
+      pipeline.push({ $skip: skip });
+      pipeline.push({ $limit: limitNumber });
+
+      // Exécution des deux pipelines en parallèle
+      const [results, totalCountResult] = await Promise.all([
+        Job.aggregate(pipeline),
+        Job.aggregate(countPipeline),
+      ]);
+
+      const totalResults = totalCountResult[0]?.totalResults || 0;
+
+      res.json({ jobs: results, totalResults });
     } catch (error) {
-      logger.error("Erreur chargement jobs:", error);
+      // Log de l'erreur complète pour un meilleur débogage
+      logger.error("Erreur chargement jobs:", {
+        message: error.message,
+        stack: error.stack,
+        service: "overwork-api",
+      });
       res
         .status(500)
         .json({ success: false, error: "Erreur chargement des missions" });
@@ -89,6 +207,7 @@ module.exports = function (io) {
         const {
           title,
           description,
+          clonedFrom,
           category,
           type,
           budget,
@@ -113,6 +232,7 @@ module.exports = function (io) {
         const job = new Job({
           title,
           description,
+          clonedFrom: clonedFrom || null,
           category,
           type,
           budget: {
@@ -642,6 +762,115 @@ module.exports = function (io) {
       }
     }
   );
+
+  // Récupère l'historique paginé des missions TERMINÉES d'un client.
+  router.get(
+    "/my-jobs/history",
+    authenticateToken,
+    requireRole("client"),
+    async (req, res) => {
+      try {
+        const clientId = req.user._id;
+        const { page = 1, limit = 10 } = req.query;
+        const pageNumber = parseInt(page, 10);
+        const limitNumber = parseInt(limit, 10);
+        const skip = (pageNumber - 1) * limitNumber;
+
+        // --- MODIFICATION CLÉ ---
+        // Le filtre inclut maintenant l'ID du client ET le statut "terminé".
+        const filter = {
+          "client._id": clientId,
+          status: "filled", // On ne récupère que les missions terminées
+        };
+
+        // On exécute les deux requêtes en parallèle pour la performance
+        const [jobs, totalJobs] = await Promise.all([
+          Job.find(filter)
+            .sort({ updatedAt: -1 }) // Trié par date de fin de mission (plus pertinent ici)
+            .skip(skip)
+            .limit(limitNumber)
+            .select("title status createdAt updatedAt applicationCount budget") // Ajout de updatedAt
+            .lean(),
+          Job.countDocuments(filter),
+        ]);
+
+        const totalPages = Math.ceil(totalJobs / limitNumber);
+
+        res.json({
+          jobs,
+          pagination: {
+            currentPage: pageNumber,
+            totalPages,
+            totalJobs,
+          },
+        });
+      } catch (error) {
+        logger.error("Erreur récupération historique des missions:", error);
+        res.status(500).json({
+          success: false,
+          error: "Erreur lors de la récupération de votre historique",
+        });
+      }
+    }
+  );
+
+  // router.post(
+  //   "/:id/republish",
+  //   authenticateToken,
+  //   requireRole("client"),
+  //   async (req, res) => {
+  //     try {
+  //       const originalJobId = req.params.id;
+  //       const clientId = req.user._id;
+
+  //       // 1. Trouver la mission originale
+  //       // On utilise .lean() pour obtenir un objet JS simple, plus facile à manipuler.
+  //       const originalJob = await Job.findById(originalJobId).lean();
+
+  //       // 2. Vérifications de sécurité et d'existence
+  //       if (!originalJob) {
+  //         return res
+  //           .status(404)
+  //           .json({ success: false, error: "Mission originale non trouvée." });
+  //       }
+  //       if (originalJob.client._id.toString() !== clientId.toString()) {
+  //         return res
+  //           .status(403)
+  //           .json({ success: false, error: "Accès non autorisé." });
+  //       }
+
+  //       // 3. Préparer les données de la nouvelle mission
+  //       const newJobData = { ...originalJob };
+
+  //       // 4. Supprimer ou réinitialiser les champs spécifiques à l'ancienne mission
+  //       delete newJobData._id; // Mongoose créera un nouvel _id
+  //       delete newJobData.createdAt; // Mongoose ajoutera les nouveaux timestamps
+  //       delete newJobData.updatedAt;
+
+  //       // 5. Réinitialiser les champs dynamiques et le statut
+  //       newJobData.status = "published"; // La nouvelle mission est active
+  //       newJobData.applicationCount = 0;
+  //       newJobData.viewCount = 0;
+  //       newJobData.recommendations = []; // Vider les recommandations de l'ancienne mission
+
+  //       // 6. Créer et sauvegarder la nouvelle mission
+  //       const newJob = new Job(newJobData);
+  //       await newJob.save();
+
+  //       logger.info("Mission republiée avec succès", {
+  //         originalJobId,
+  //         newJobId: newJob._id,
+  //         clientId,
+  //       });
+
+  //       // 201 Created est le code de statut approprié ici
+  //       res.status(201).json({ success: true, job: newJob });
+  //     } catch (error) {
+  //       logger.error("Erreur lors de la republication de la mission:", error);
+  //       res.status(500).json({ success: false, error: "Erreur serveur." });
+  //     }
+  //   }
+  // );
 
   return router;
 };

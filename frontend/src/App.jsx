@@ -26,6 +26,7 @@ import OnboardingCandidate from "./pages/OnboardingCandidate";
 import MyApplications from "./pages/myapplicationsforcandidate";
 import AllTalents from "./pages/AllTalents";
 import CreateJob from "./pages/CreateJob";
+import JobHistory from "./pages/JobHistory";
 // Layouts et Composants
 import Header from "./components/Layout/Header";
 import Footer from "./components/Layout/Footer";
@@ -109,6 +110,7 @@ function AppRoutes() {
             <Route path="/jobs/:id" element={<JobDetail />} />
             <Route path="/talents" element={<AllTalents />} />
             <Route path="/jobs/create" element={<CreateJob />} />
+            <Route path="/client/job-history" element={<JobHistory />} />
           </Route>
         </Route>
 

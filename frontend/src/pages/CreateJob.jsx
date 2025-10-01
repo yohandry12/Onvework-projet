@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Briefcase,
   MapPin,
@@ -71,10 +71,61 @@ const CreateJob = () => {
     tags: "",
     isUrgent: false,
   });
+  const [clonedFromId, setClonedFromId] = useState(null);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+
+  const [searchParams] = useSearchParams();
+
+  useEffect(() => {
+    const cloneId = searchParams.get("cloneFrom");
+
+    // Si un ID est présent dans l'URL, on charge les données
+    if (cloneId) {
+      setClonedFromId(cloneId);
+      const fetchAndPopulateJob = async () => {
+        try {
+          // On utilise la route existante pour obtenir les détails d'un job
+          const jobToClone = await apiService.jobs.getById(cloneId);
+
+          // On pré-remplit le formulaire avec les données clonées
+          setForm({
+            title: `Copie de : ${jobToClone.title}`, // On préfixe pour éviter les doublons accidentels
+            description: jobToClone.description || "",
+            category: jobToClone.category || "development",
+            type: jobToClone.type || "freelance",
+            budgetMin: jobToClone.budget?.min || "",
+            budgetMax: jobToClone.budget?.max || "",
+            budgetCurrency: jobToClone.budget?.currency || "EUR",
+            locationType: jobToClone.location?.type || "distanciel/télétravail",
+            locationCity: jobToClone.location?.city || "",
+            locationCountry: jobToClone.location?.country || "",
+            skills: jobToClone.requirements?.skills?.join(", ") || "",
+            experience: jobToClone.requirements?.experience || "intermediate",
+            education: jobToClone.requirements?.education || "none",
+            languages: jobToClone.requirements?.languages?.join(", ") || "",
+            tags: jobToClone.tags?.join(", ") || "",
+            featured: jobToClone.featured || false,
+            isUrgent: jobToClone.isUrgent || false,
+
+            // On réinitialise les dates, car c'est ce que le client veut changer
+            deadline: "",
+            startDate: "",
+            duration: jobToClone.duration || "",
+          });
+        } catch (error) {
+          console.error("Impossible de cloner la mission:", error);
+          setError(
+            "Erreur lors du chargement des données de la mission à cloner."
+          );
+        }
+      };
+
+      fetchAndPopulateJob();
+    }
+  }, [searchParams]);
 
   const steps = [
     { number: 1, title: "Informations générales", icon: FileText },
@@ -135,6 +186,7 @@ const CreateJob = () => {
       featured: form.featured,
       tags: form.tags ? form.tags.split(",").map((t) => t.trim()) : [],
       isUrgent: form.isUrgent,
+      clonedFrom: clonedFromId,
     };
 
     try {

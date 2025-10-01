@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { apiService } from "../services/api";
 import ApplicationForm from "../pages/ApplicationForm";
+import { RefreshIcon } from "@heroicons/react/outline";
 
 const JobDetail = () => {
   const { id } = useParams();
@@ -56,7 +57,6 @@ const JobDetail = () => {
     window.open(url, "_blank");
   };
 
-  const handleApplyOpen = () => setActiveApply(true);
   const handleApplyClose = () => setActiveApply(false);
   const handleSubmitted = () => {
     // si tu veux afficher un toast, tu peux le faire ici
@@ -99,6 +99,14 @@ const JobDetail = () => {
     );
   }
 
+  const isCompleted = job.status === "filled";
+  const isRepublished = !!job.clonedFrom;
+  const handleApplyOpen = () => {
+    // On ajoute une sécurité pour ne pas pouvoir ouvrir la modale si la mission est terminée
+    if (isCompleted) return;
+    setActiveApply(true);
+  };
+
   // destructure common fields
   const {
     title,
@@ -112,6 +120,7 @@ const JobDetail = () => {
     requirements,
     applications,
     contact,
+    duration,
   } = job;
 
   return (
@@ -157,9 +166,29 @@ const JobDetail = () => {
         <div className="p-6 md:p-8">
           <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-6">
             <div className="md:flex-1">
-              <h1 className="text-2xl md:text-3xl font-bold text-gray-800 mb-2">
-                {title}
-              </h1>
+              <div className="flex items-center gap-3 mb-2">
+                <h1
+                  className={`text-2xl md:text-3xl font-bold ${
+                    isCompleted ? "text-gray-600" : "text-gray-800"
+                  }`}
+                >
+                  {job.title}
+                </h1>
+
+                {/* --- AJOUTER LES BADGES ICI --- */}
+                {isRepublished && (
+                  <span className="flex items-center bg-purple-100 text-purple-800 text-sm font-medium px-3 py-1 rounded-full">
+                    <RefreshIcon className="w-4 h-4 mr-1" />
+                    Republiée
+                  </span>
+                )}
+
+                {isCompleted && (
+                  <span className="bg-green-100 text-green-800 text-sm font-medium px-3 py-1 rounded-full">
+                    Terminée
+                  </span>
+                )}
+              </div>
 
               <div className="flex items-center gap-3 text-sm text-gray-500 mb-4 flex-wrap">
                 {company && (
@@ -179,12 +208,17 @@ const JobDetail = () => {
                 )}
                 {createdAt && (
                   <span className="px-2 py-1 bg-gray-50 border rounded">
-                    Publiée: {formatDate(createdAt)}
+                    Publiée le : {formatDate(createdAt)}
                   </span>
                 )}
                 {applications && typeof applications.length === "number" && (
                   <span className="px-2 py-1 bg-gray-50 border rounded">
                     {applications.length} candidatures
+                  </span>
+                )}
+                {duration && (
+                  <span className="px-2 py-1 bg-gray-50 border rounded">
+                    Durée: {duration}
                   </span>
                 )}
               </div>
@@ -305,9 +339,10 @@ const JobDetail = () => {
                 <div className="flex flex-col gap-2">
                   <button
                     onClick={handleApplyOpen}
-                    className="w-full px-4 py-2 bg-blue-600 text-white rounded-md font-semibold"
+                    disabled={isCompleted}
+                    className="w-full px-4 py-2 bg-blue-600 text-white rounded-md font-semibold transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
                   >
-                    Postuler
+                    {isCompleted ? "Mission terminée" : "Postuler"}
                   </button>
 
                   <button

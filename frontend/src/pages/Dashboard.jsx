@@ -16,7 +16,7 @@ import {
   StarIcon,
   TrendingUpIcon,
   CalendarIcon,
-  LocationMarkerIcon, // ✅ v1 au lieu de MapPinIcon
+  LocationMarkerIcon,
 } from "@heroicons/react/outline";
 import Modal from "../components/UI/Modal";
 import CreateJob from "./CreateJob";
@@ -224,9 +224,7 @@ const Dashboard = () => {
               <BriefcaseIcon className="h-8 w-8 text-blue-500" />
             </div>
             <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">
-                Offres actives
-              </p>
+              <p className="text-sm font-medium text-gray-500">Offres créees</p>
               <p className="text-2xl font-bold text-gray-900">
                 {stats?.activeJobs}
               </p>
@@ -265,12 +263,14 @@ const Dashboard = () => {
         <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-center">
             <div className="flex-shrink-0">
-              <EyeIcon className="h-8 w-8 text-orange-500" />
+              <CheckCircleIcon className="h-8 w-8 text-green-500" />
             </div>
             <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">Vues offres</p>
+              <p className="text-sm font-medium text-gray-500">
+                offres terminées
+              </p>
               <p className="text-2xl font-bold text-gray-900">
-                {stats?.jobViews}
+                {stats?.completedJobs}
               </p>
             </div>
           </div>
@@ -306,11 +306,11 @@ const Dashboard = () => {
             <span className="text-gray-700">Rechercher des talents</span>
           </Link>
           <Link
-            to="/statistics"
+            to="/client/job-history"
             className="flex items-center p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-orange-400 hover:bg-orange-50 transition-colors"
           >
             <ChartBarIcon className="h-6 w-6 text-orange-500 mr-3" />
-            <span className="text-gray-700">Voir les statistiques</span>
+            <span className="text-gray-700">Voir l'historique des offres</span>
           </Link>
         </div>
       </div>

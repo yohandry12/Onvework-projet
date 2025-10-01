@@ -7,57 +7,103 @@ import {
   SearchIcon,
   LocationMarkerIcon,
   BriefcaseIcon,
+  RefreshIcon,
 } from "@heroicons/react/outline";
 
 // --- COMPOSANTS DE L'INTERFACE ---
 
-const JobCard = ({ job, onApply }) => (
-  // ... (Le composant JobCard reste inchangé)
-  <div className="bg-white p-6 rounded-lg border border-gray-200 hover:border-blue-500 transition-colors duration-300">
-    <div className="flex justify-between items-start">
-      <div>
-        <p className="text-xs text-gray-500 mb-1">
-          {job.requirements?.experience || "Any Level"}
-        </p>
-        <h3 className="text-lg font-semibold text-gray-800 hover:text-blue-600 cursor-pointer">
-          <Link to={`/jobs/${job._id}`}>{job.title}</Link>
-        </h3>
-      </div>
-      <span className="text-xs text-gray-400">
-        {new Date(job.createdAt).toLocaleDateString()}
-      </span>
-    </div>
-    <p className="text-sm text-gray-600 my-4 line-clamp-2">{job.description}</p>
-    <div className="flex flex-wrap gap-2 mb-4">
-      {job.requirements?.skills?.slice(0, 5).map((skill) => (
-        <span
-          key={skill}
-          className="bg-gray-100 text-gray-700 text-xs font-medium px-2.5 py-1 rounded-md"
-        >
-          {skill}
+const JobCard = ({ job, onApply }) => {
+  const isCompleted = job.status === "filled";
+  const isRepublished = !!job.clonedFrom;
+
+  return (
+    <div
+      className={`bg-white p-6 rounded-lg border transition-colors duration-300 ${
+        isCompleted
+          ? "border-gray-200 bg-gray-50"
+          : "border-gray-200 hover:border-blue-500"
+      }`}
+    >
+      <div className="flex justify-between items-start">
+        <div>
+          <p className="text-xs text-gray-500 mb-1">
+            {job.requirements?.experience || "Any Level"}
+          </p>
+          <div className="flex items-center gap-2">
+            <h3
+              className={`text-lg font-semibold ${
+                isCompleted
+                  ? "text-gray-600"
+                  : "text-gray-800 hover:text-blue-600 cursor-pointer"
+              }`}
+            >
+              <Link to={`/jobs/${job._id}`}>{job.title}</Link>
+            </h3>
+
+            {/* --- AJOUTER LE BADGE ICI --- */}
+            {isRepublished && (
+              <span className="flex items-center bg-purple-100 text-purple-800 text-xs font-medium px-2.5 py-1 rounded-full">
+                <RefreshIcon className="w-4 h-4 mr-1" />
+                Republiée
+              </span>
+            )}
+
+            {/* BADGE "TERMINÉE" */}
+            {isCompleted && (
+              <span className="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-1 rounded-full">
+                Terminée
+              </span>
+            )}
+          </div>
+        </div>
+        <span className="text-xs text-gray-400">
+          {new Date(job.createdAt).toLocaleDateString()}
         </span>
-      ))}
-    </div>
-    <div className="flex justify-between items-center border-t pt-4">
-      <div className="flex items-center gap-4">
-        <p className="text-lg font-bold text-blue-600">
-          {`${job.budget?.min || ""} - ${job.budget?.max || "N/A"} ${
-            job.budget?.currency || ""
-          }`}
-        </p>
-        <p className="text-sm text-gray-500">
-          {job.applicationCount || 0} Candidature (s)
-        </p>
       </div>
-      <button
-        onClick={() => onApply(job)}
-        className="bg-gray-800 text-white font-semibold px-6 py-2 rounded-lg hover:bg-gray-900 transition-colors"
+      <p
+        className={`text-sm my-4 line-clamp-2 ${
+          isCompleted ? "text-gray-500" : "text-gray-600"
+        }`}
       >
-        Postuler
-      </button>
+        {job.description}
+      </p>
+      <div className="flex flex-wrap gap-2 mb-4">
+        {job.requirements?.skills?.slice(0, 5).map((skill) => (
+          <span
+            key={skill}
+            className="bg-gray-100 text-gray-700 text-xs font-medium px-2.5 py-1 rounded-md"
+          >
+            {skill}
+          </span>
+        ))}
+      </div>
+      <div className="flex justify-between items-center border-t pt-4">
+        <div className="flex items-center gap-4">
+          <p
+            className={`text-lg font-bold ${
+              isCompleted ? "text-gray-500" : "text-blue-600"
+            }`}
+          >
+            {`${job.budget?.min || ""} - ${job.budget?.max || "N/A"} ${
+              job.budget?.currency || ""
+            }`}
+          </p>
+          <p className="text-sm text-gray-500">
+            {job.applicationCount || 0} Candidature(s)
+          </p>
+        </div>
+        {/* BOUTON "POSTULER" DÉSACTIVÉ */}
+        <button
+          onClick={() => onApply(job)}
+          disabled={isCompleted}
+          className="font-semibold px-6 py-2 rounded-lg transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed bg-gray-800 text-white hover:bg-gray-900"
+        >
+          {isCompleted ? "Mission terminée" : "Postuler"}
+        </button>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 // ### MODIFIÉ : Le filtre de catégorie est maintenant un <select> ###
 const FilterSidebar = ({ onFilterChange, categories }) => {

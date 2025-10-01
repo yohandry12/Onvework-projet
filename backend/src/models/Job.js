@@ -189,6 +189,13 @@ const jobSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+
+    clonedFrom: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Job", // Il fait référence à une autre mission
+      default: null,
+      index: true, // Bon pour les performances si on cherche les clones plus tard
+    },
   },
   {
     timestamps: true,

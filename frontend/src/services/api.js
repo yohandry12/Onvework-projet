@@ -8,9 +8,6 @@ const API_BASE_URL =
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 10000,
-  headers: {
-    "Content-Type": "application/json",
-  },
 });
 
 // Intercepteur de requête pour ajouter le token d'authentification
@@ -120,6 +117,12 @@ export const apiService = {
       const query = new URLSearchParams(params).toString();
       return apiClient.get(`/jobs/my-jobs?${query}`);
     },
+    getMyJobHistory: (params = {}) => {
+      const query = new URLSearchParams(params).toString();
+      return apiClient.get(`/jobs/my-jobs/history?${query}`);
+    },
+
+    republish: (id) => apiClient.post(`/jobs/${id}/republish`),
     getById: (id) => apiClient.get(`/jobs/${id}`),
     create: (jobData) => apiClient.post("/jobs", jobData),
     update: (id, updates) => apiClient.put(`/jobs/${id}`, updates),
@@ -138,15 +141,13 @@ export const apiService = {
   // API des candidatures
   applications: {
     create: (jobId, applicationData) => {
+      // Étape A: On crée la "boîte" FormData
       const formData = new FormData();
 
-      // 1. Ajouter la lettre de motivation
+      // Étape B: On y met le texte (lettre de motivation)
       formData.append("coverLetter", applicationData.coverLetter);
 
-      // 2. Ajouter l'ID du client (nécessaire pour le modèle backend)
-      formData.append("client", applicationData.clientId);
-
-      // 3. Ajouter les fichiers (pièces jointes) s'il y en a
+      // Étape C: On y met les fichiers, un par un
       if (
         applicationData.attachments &&
         applicationData.attachments.length > 0
@@ -156,6 +157,8 @@ export const apiService = {
         }
       }
 
+      // Étape D: On envoie la requête. Axios verra que c'est un FormData
+      // et choisira automatiquement le bon Content-Type.
       return apiClient.post(`/jobs/${jobId}/apply`, formData);
     },
 
