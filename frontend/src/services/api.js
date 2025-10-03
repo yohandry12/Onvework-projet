@@ -196,28 +196,20 @@ export const apiService = {
     getStats: () => apiClient.get("/dashboard/stats"),
   },
 
-  // files: {
-  //   /**
-  //    * Crée une URL de téléchargement pour un fichier stocké sur Cloudinary.
-  //    * @param {string} cloudinaryUrl - L'URL directe du fichier sur Cloudinary.
-  //    * @returns {string | null} L'URL de téléchargement, ou null si l'URL d'entrée est invalide.
-  //    */
-  //   getDownloadUrl: (cloudinaryUrl) => {
-  //     // Validation robuste : on s'assure que c'est une chaîne de caractères non vide
-  //     // et qu'elle contient bien la structure d'une URL Cloudinary.
-  //     if (
-  //       typeof cloudinaryUrl !== "string" ||
-  //       !cloudinaryUrl.includes("/upload/")
-  //     ) {
-  //       console.warn("getDownloadUrl a reçu une URL invalide:", cloudinaryUrl);
-  //       return null; // On retourne null pour indiquer clairement un échec
-  //     }
+  testimonials: {
+    create: (data) => apiService.post("/testimonials", data),
+    getFeatured: () => apiService.get("/testimonials/featured"),
+    getAllForAdmin: () => apiService.get("/testimonials"),
+    updateStatus: (id, updates) =>
+      apiService.patch(`/testimonials/${id}`, updates),
+  },
 
-  //     // On insère le flag 'fl_attachment' pour forcer le téléchargement
-  //     const parts = cloudinaryUrl.split("/upload/");
-  //     return `${parts[0]}/upload/fl_attachment/${parts[1]}`;
-  //   },
-  // },
+  reports: {
+    create: (reportData) => apiService.post("/reports", reportData),
+    getAllForAdmin: () => apiService.get("/reports"),
+    updateStatus: (id, status) =>
+      apiService.patch(`/reports/${id}`, { status }),
+  },
 };
 
 // Export de l'instance Axios pour utilisation directe si nécessaire

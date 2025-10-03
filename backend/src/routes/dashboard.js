@@ -13,12 +13,37 @@ module.exports = function (io) {
 
       // --- LOGIQUE POUR LE CANDIDAT ---
       if (req.user.role === "candidate") {
-        const [appStatsByStatus, freshUser] = await Promise.all([
+        const [
+          appStatsByStatus,
+          completedJobsResult, // <-- AJOUT : Variable pour le résultat
+          freshUser,
+        ] = await Promise.all([
+          // Requête 1: Compter les candidatures par statut (inchangée)
           Application.aggregate([
             { $match: { candidate: userId } },
             { $group: { _id: "$status", count: { $sum: 1 } } },
           ]),
-          // ✅ On garde bien "profile.profileViewCount" dans le select
+
+          // REQUÊTE 2 (NOUVEAU) : Compter les missions terminées par le candidat
+          Application.aggregate([
+            // Étape A: Trouver toutes les candidatures ACCEPTÉES du candidat
+            { $match: { candidate: userId, status: "accepted" } },
+            // Étape B: Faire une jointure avec la collection 'jobs'
+            {
+              $lookup: {
+                from: "jobs", // Le nom de la collection des missions
+                localField: "job",
+                foreignField: "_id",
+                as: "jobDetails",
+              },
+            },
+            // Étape C: Ne garder que les résultats où la mission est 'filled'
+            { $match: { "jobDetails.status": "filled" } },
+            // Étape D: Compter le nombre de documents restants
+            { $count: "completedCount" },
+          ]),
+
+          // Requête 3: Récupérer le nombre de vues du profil (inchangée)
           User.findById(userId).select("profile.profileViewCount"),
         ]);
 
@@ -33,24 +58,19 @@ module.exports = function (io) {
           return acc;
         }, {});
 
-        // ✅ On lit directement dans freshUser.profile.profileViewCount
         const profileViewCount = freshUser.profile?.profileViewCount || 0;
 
-        console.log(`[DASHBOARD STATS] User ID: ${userId}`);
-        console.log(
-          `[DASHBOARD STATS] Profile View Count from DB: ${profileViewCount}`
-        );
+        // On récupère le résultat de notre nouvelle agrégation
+        const completedJobsCount = completedJobsResult[0]?.completedCount || 0;
 
         stats = {
-          totalApplications: Object.values(statsMap).reduce(
-            (sum, count) => sum + count,
-            0
-          ),
+          totalApplications: Object.values(statsMap).reduce((s, c) => s + c, 0),
           pendingApplications: statsMap.pending || 0,
           acceptedApplications: statsMap.accepted || 0,
           rejectedApplications: statsMap.rejected || 0,
           interviewsScheduled: statsMap.interview || 0,
-          profileViews: profileViewCount, // ✅ valeur correcte maintenant
+          profileViews: profileViewCount,
+          completedJobs: completedJobsCount,
         };
 
         logger.info("Stats candidat calculées:", {

@@ -4,6 +4,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { apiService } from "../services/api";
 import ApplicationForm from "../pages/ApplicationForm";
 import { RefreshIcon } from "@heroicons/react/outline";
+import ReportModal from "../components/UI/ReportModal";
 
 const JobDetail = () => {
   const { id } = useParams();
@@ -13,6 +14,7 @@ const JobDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [activeApply, setActiveApply] = useState(false);
+  const [isReportModalOpen, setIsReportModalOpen] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -152,10 +154,8 @@ const JobDetail = () => {
             Partager
           </button>
           <button
-            onClick={() =>
-              alert("Merci de signaler cette offre (fonction non implémentée).")
-            }
-            className="px-3 py-2 rounded-md border border-red-200 bg-white text-sm text-red-600"
+            onClick={() => setIsReportModalOpen(true)} // Ouvre la modale
+            className="px-3 py-2 rounded-md border border-red-200 bg-white text-sm text-red-600 hover:bg-red-50"
           >
             Signaler
           </button>
@@ -368,6 +368,15 @@ const JobDetail = () => {
           jobId={id}
           onClose={handleApplyClose}
           onSubmitted={handleSubmitted}
+        />
+      )}
+
+      {/* --- AJOUT DE LA MODALE DE SIGNALEMENT --- */}
+      {isReportModalOpen && (
+        <ReportModal
+          contentId={id} // On passe l'ID de la mission
+          contentType="Job" // On spécifie que c'est une mission
+          onClose={() => setIsReportModalOpen(false)}
         />
       )}
     </div>

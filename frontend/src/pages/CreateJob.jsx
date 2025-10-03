@@ -239,7 +239,7 @@ const CreateJob = () => {
                 value={form.title}
                 onChange={handleChange}
                 required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-400"
+                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-400"
                 placeholder="Ex: Développeur React pour application e-commerce"
               />
               <p className="text-xs text-gray-500 mt-1">
@@ -256,7 +256,7 @@ const CreateJob = () => {
                 value={form.description}
                 onChange={handleChange}
                 required
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-400 resize-none"
+                className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 text-gray-900 placeholder-gray-400 resize-none"
                 rows={6}
                 placeholder="Décrivez en détail la mission, les objectifs, les livrables attendus, le contexte de l'entreprise..."
               />
@@ -276,7 +276,7 @@ const CreateJob = () => {
                     value={form.category}
                     onChange={handleChange}
                     required
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white"
                   >
                     {categories.map((cat) => (
                       <option key={cat.value} value={cat.value}>
@@ -298,7 +298,7 @@ const CreateJob = () => {
                     value={form.type}
                     onChange={handleChange}
                     required
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white capitalize"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white capitalize"
                   >
                     {types.map((t) => (
                       <option key={t} value={t} className="capitalize">
@@ -343,7 +343,7 @@ const CreateJob = () => {
                     value={form.budgetMin}
                     onChange={handleChange}
                     required
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                     placeholder="500"
                   />
                 </div>
@@ -359,7 +359,7 @@ const CreateJob = () => {
                     value={form.budgetMax}
                     onChange={handleChange}
                     required
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                     placeholder="2000"
                   />
                 </div>
@@ -373,7 +373,7 @@ const CreateJob = () => {
                     value={form.budgetCurrency}
                     onChange={handleChange}
                     required
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white"
                   >
                     {currencies.map((c) => (
                       <option key={c} value={c}>
@@ -400,7 +400,7 @@ const CreateJob = () => {
                     name="locationType"
                     value={form.locationType}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white"
                   >
                     {locationTypes.map((l) => (
                       <option key={l} value={l}>
@@ -418,7 +418,7 @@ const CreateJob = () => {
                     name="locationCity"
                     value={form.locationCity}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                     placeholder="Paris, Lyon..."
                   />
                 </div>
@@ -431,7 +431,7 @@ const CreateJob = () => {
                     name="locationCountry"
                     value={form.locationCountry}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                     placeholder="France, Cameroun..."
                   />
                 </div>
@@ -467,7 +467,7 @@ const CreateJob = () => {
                     name="experience"
                     value={form.experience}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white"
                   >
                     {experienceLevels.map((lvl) => (
                       <option key={lvl.value} value={lvl.value}>
@@ -485,7 +485,7 @@ const CreateJob = () => {
                     name="education"
                     value={form.education}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200 appearance-none bg-white"
                   >
                     {educationLevels.map((lvl) => (
                       <option key={lvl.value} value={lvl.value}>
@@ -505,7 +505,7 @@ const CreateJob = () => {
                     name="skills"
                     value={form.skills}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                     placeholder="React, Node.js, MongoDB, Git, API REST..."
                   />
                   <p className="text-xs text-gray-500 mt-1">
@@ -521,7 +521,7 @@ const CreateJob = () => {
                     name="languages"
                     value={form.languages}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                     placeholder="Français (natif), Anglais (courant)..."
                   />
                   <p className="text-xs text-gray-500 mt-1">
@@ -561,7 +561,7 @@ const CreateJob = () => {
                     type="date"
                     value={form.deadline}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                   />
                   <p className="text-xs text-gray-500 mt-1">
                     Laissez vide pour laisser ouvert
@@ -577,7 +577,7 @@ const CreateJob = () => {
                     type="date"
                     value={form.startDate}
                     onChange={handleChange}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                   />
                 </div>
               </div>
@@ -590,7 +590,7 @@ const CreateJob = () => {
                   name="duration"
                   value={form.duration}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                   placeholder="Ex: 2 mois, 6 semaines, 3-4 mois..."
                 />
                 <p className="text-xs text-gray-500 mt-1">
@@ -627,7 +627,7 @@ const CreateJob = () => {
                   name="tags"
                   value={form.tags}
                   onChange={handleChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200"
                   placeholder="urgent, remote, startup, fintech, junior-friendly..."
                 />
                 <p className="text-xs text-gray-500 mt-1">
@@ -649,7 +649,7 @@ const CreateJob = () => {
                     type="checkbox"
                     checked={form.featured}
                     onChange={handleChange}
-                    className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                    className="w-5 h-5 text-blue-600 border-gray-300 rounded focus:outline-none focus:ring-blue-500"
                   />
                   <div className="ml-4">
                     <div className="flex items-center">
@@ -673,7 +673,7 @@ const CreateJob = () => {
                     type="checkbox"
                     checked={form.isUrgent}
                     onChange={handleChange}
-                    className="w-5 h-5 text-red-600 border-gray-300 rounded focus:ring-red-500"
+                    className="w-5 h-5 text-red-600 border-gray-300 rounded focus:outline-none focus:ring-red-500"
                   />
                   <div className="ml-4">
                     <div className="flex items-center">

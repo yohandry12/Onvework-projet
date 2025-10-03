@@ -325,7 +325,10 @@ const Jobs = () => {
                 placeholder="Rechercher des missions..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border rounded-md"
+                className="w-full pl-10 pr-4 py-2 border rounded-md focus:outline-none 
+                 focus:ring-1 
+                 focus:ring-blue-500
+                 focus:border-blue-500"
               />
             </div>
           </div>

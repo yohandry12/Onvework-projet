@@ -1,3 +1,4 @@
+// AuthContext.jsx
 import React, {
   createContext,
   useState,
@@ -5,22 +6,10 @@ import React, {
   useEffect,
   useMemo,
   useCallback,
+  useRef,
 } from "react";
-import axios from "axios";
 import { useNavigate } from "react-router-dom";
-
-const LoadingSpinner = () => (
-  <div
-    style={{
-      display: "flex",
-      justifyContent: "center",
-      alignItems: "center",
-      height: "100vh",
-    }}
-  >
-    <p>Chargement...</p>
-  </div>
-);
+import { apiService } from "../services/api";
 
 const AuthContext = createContext(null);
 
@@ -31,98 +20,85 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
-  // La fonction logout est mise en mémoire avec useCallback.
-  // Elle ne sera recréée que si `navigate` change (ce qui n'arrive jamais).
-  const logout = useCallback(() => {
-    localStorage.removeItem("overwork_token");
-    localStorage.removeItem("user");
-    delete axios.defaults.headers.common["Authorization"];
-    setUser(null);
-    navigate("/login");
-  }, [navigate]);
-
-  // NOUVELLE FONCTION POUR RAFRAÎCHIR L'UTILISATEUR
-  const refreshUser = useCallback(async () => {
-    try {
-      const response = await axios.get("http://localhost:3000/api/auth/me");
-      if (response.data.success) {
-        setUser(response.data.user);
-        // Mettre à jour aussi le localStorage pour la persistance
-        localStorage.setItem("user", JSON.stringify(response.data.user));
-      } else {
-        logout();
-      }
-    } catch (error) {
-      console.error("Impossible de rafraîchir la session.", error);
-      logout();
-    }
-  }, [logout]);
+  // Utiliser une ref pour accéder à user sans dépendre de lui
+  const userRef = useRef(user);
 
   useEffect(() => {
-    const verifyUser = async () => {
-      const token = localStorage.getItem("overwork_token");
-      if (token) {
-        axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
-        try {
-          const response = await axios.get("http://localhost:3000/api/auth/me");
-          if (response.data.success) {
-            setUser(response.data.user);
-          } else {
-            logout(); // Le token est invalide, on nettoie
-          }
-        } catch (error) {
-          console.error("Session invalide ou expirée.", error);
-          logout(); // Erreur réseau ou autre, on nettoie
-        }
-      }
-      setLoading(false);
-    };
-    verifyUser();
-  }, [logout]); // On dépend de `logout` qui est stable grâce à useCallback.
+    userRef.current = user;
+  }, [user]);
 
-  // La fonction login est aussi mise en mémoire.
+  // logout ne dépend plus de user directement
+  const logout = useCallback(() => {
+    const userRole = userRef.current?.role;
+    apiService.clearAuthToken();
+    setUser(null);
+    if (userRole === "admin") {
+      navigate("/admin/login");
+    } else {
+      navigate("/login");
+    }
+  }, [navigate]); // Seulement navigate
+
   const login = useCallback(
     (userData, token) => {
-      localStorage.setItem("overwork_token", token);
-      localStorage.setItem("user", JSON.stringify(userData)); // Sauvegarder l'utilisateur est une bonne pratique
-      axios.defaults.headers.common["Authorization"] = `Bearer ${token}`;
+      apiService.setAuthToken(token);
       setUser(userData);
-
-      // La redirection se fait maintenant ici, dans le contexte, pour centraliser la logique.
-      switch (userData.role) {
-        case "admin":
-          navigate("/admin/dashboard");
-          break;
-        case "client":
-          navigate("/client/dashboard");
-          break;
-        case "candidate":
-        default:
-          navigate("/dashboard");
-          break;
+      if (userData.role === "admin") {
+        navigate("/admin/dashboard");
+      } else {
+        navigate("/dashboard");
       }
     },
     [navigate]
   );
 
-  // --- LA CORRECTION PRINCIPALE EST ICI ---
-  // useMemo garantit que l'objet `value` n'est pas un nouvel objet à chaque rendu.
-  // Il ne change que si `user` ou `loading` change réellement.
+  // Séparer la vérification initiale
+  useEffect(() => {
+    const verifyUser = async () => {
+      const token = localStorage.getItem("overwork_token");
+      if (token) {
+        apiService.setAuthToken(token);
+        try {
+          const response = await apiService.auth.me();
+          if (response.success) {
+            setUser(response.user);
+          } else {
+            apiService.clearAuthToken();
+            setUser(null);
+          }
+        } catch (error) {
+          console.error("Session invalide ou expirée.", error);
+          apiService.clearAuthToken();
+          setUser(null);
+        }
+      }
+      setLoading(false);
+    };
+    verifyUser();
+  }, []); // Vide - s'exécute une seule fois
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const response = await apiService.auth.me();
+      if (response.success) {
+        setUser(response.user);
+      }
+    } catch (error) {
+      console.error("Erreur refresh user:", error);
+    }
+  }, []);
+
   const value = useMemo(
     () => ({
       user,
       loading,
-      isAuthenticated: !!user, // Crée une valeur booléenne simple pour la vérification
+      isAuthenticated: !!user,
       login,
       logout,
       refreshUser,
     }),
-    [user, loading, login, logout, refreshUser]
+    [user, loading, login, refreshUser, logout]
   );
-
-  if (loading) {
-    return <LoadingSpinner />;
-  }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

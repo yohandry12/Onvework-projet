@@ -37,6 +37,7 @@ import {
   CalendarIcon, // Ajout pour la disponibilité
   CurrencyDollarIcon, // Ajout pour le tarif
   LinkIcon,
+  DownloadIcon,
 } from "@heroicons/react/outline";
 
 // Composant pour la pagination
@@ -529,19 +530,41 @@ export default function ManageApplications() {
                         <LinkIcon className="h-5 w-5 mr-2" />
                         <h4 className="font-semibold">Pièces Jointes</h4>
                       </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="space-y-2">
                         {selectedApplication.attachments?.length > 0 ? (
-                          selectedApplication.attachments.map((file, idx) => (
-                            <a
-                              key={idx}
-                              href={file.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="px-3 py-1 text-xs bg-green-100 text-green-800 rounded-full font-medium hover:bg-green-200"
-                            >
-                              {file.name || `Pièce jointe ${idx + 1}`}
-                            </a>
-                          ))
+                          selectedApplication.attachments.map((file, idx) => {
+                            // On construit l'URL complète vers le fichier sur le backend
+                            const fileUrl = `${
+                              import.meta.env.VITE_API_URL ||
+                              "http://localhost:3000"
+                            }/uploads/${file.filename}`;
+
+                            return (
+                              <div
+                                key={idx}
+                                className="flex items-center justify-between bg-gray-50 p-3 rounded-lg border"
+                              >
+                                <p
+                                  className="text-sm font-medium text-gray-800 truncate"
+                                  title={file.originalName}
+                                >
+                                  {file.originalName ||
+                                    `Pièce jointe ${idx + 1}`}
+                                </p>
+                                <a
+                                  href={fileUrl}
+                                  download // Cet attribut force le téléchargement
+                                  target="_blank" // Ouvre dans un nouvel onglet par sécurité
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-2 px-3 py-1 bg-blue-500 text-white text-xs font-semibold rounded-full hover:bg-blue-600 transition-colors"
+                                  title={`Télécharger ${file.originalName}`}
+                                >
+                                  <DownloadIcon className="h-4 w-4" />
+                                  Télécharger
+                                </a>
+                              </div>
+                            );
+                          })
                         ) : (
                           <p className="text-sm text-gray-500">
                             Aucune pièce jointe.

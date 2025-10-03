@@ -18,9 +18,13 @@ import {
   CalendarIcon,
   LocationMarkerIcon,
 } from "@heroicons/react/outline";
+import { Award } from "lucide-react";
 import Modal from "../components/UI/Modal";
 import CreateJob from "./CreateJob";
 import { apiService } from "../services/api";
+
+import FloatingFeedbackButton from "../components/UI/FloatingFeedbackButton";
+import TestimonialFormModal from "../components/UI/TestimonialFormModal";
 // Créons un petit composant pour le style du badge
 const RecommendationBadge = ({ badge }) => {
   if (!badge || badge === "Aucun") return null;
@@ -57,6 +61,8 @@ const Dashboard = () => {
   const { socket } = useSocket();
   const [recentActivity, setRecentActivity] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const [isTestimonialModalOpen, setIsTestimonialModalOpen] = useState(false);
 
   // Mettre la fonction de fetch dans un useCallback pour la stabilité
   const fetchDashboardData = useCallback(async () => {
@@ -170,12 +176,14 @@ const Dashboard = () => {
         <div className="bg-white rounded-lg shadow p-6">
           <div className="flex items-center">
             <div className="flex-shrink-0">
-              <EyeIcon className="h-8 w-8 text-indigo-500" />
+              <Award className="h-8 w-8 text-yellow-500" />
             </div>
             <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">Vues profil</p>
+              <p className="text-sm font-medium text-gray-500">
+                Missions accomplies
+              </p>
               <p className="text-2xl font-bold text-gray-900">
-                {stats?.profileViews}
+                {stats?.completedJobs}
               </p>
             </div>
           </div>
@@ -317,132 +325,6 @@ const Dashboard = () => {
     </div>
   );
 
-  const AdminDashboard = () => (
-    <div className="space-y-6">
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <div className="flex-shrink-0">
-              <UserGroupIcon className="h-8 w-8 text-blue-500" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">Utilisateurs</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {stats?.totalUsers}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <div className="flex-shrink-0">
-              <BriefcaseIcon className="h-8 w-8 text-green-500" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">
-                Offres d'emploi
-              </p>
-              <p className="text-2xl font-bold text-gray-900">
-                {stats?.totalJobs}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <div className="flex-shrink-0">
-              <DocumentTextIcon className="h-8 w-8 text-purple-500" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">Candidatures</p>
-              <p className="text-2xl font-bold text-gray-900">
-                {stats?.totalApplications}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <div className="flex-shrink-0">
-              <CheckCircleIcon className="h-8 w-8 text-indigo-500" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">
-                Actifs aujourd'hui
-              </p>
-              <p className="text-2xl font-bold text-gray-900">
-                {stats?.activeUsers}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow p-6">
-          <div className="flex items-center">
-            <div className="flex-shrink-0">
-              <TrendingUpIcon className="h-8 w-8 text-orange-500" />
-            </div>
-            <div className="ml-4">
-              <p className="text-sm font-medium text-gray-500">Croissance</p>
-              <p className="text-2xl font-bold text-gray-900">
-                +{stats?.monthlyGrowth}%
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Actions d'administration */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">
-          Administration
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <button className="flex items-center p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-blue-400 hover:bg-blue-50 transition-colors">
-            <UserGroupIcon className="h-6 w-6 text-blue-500 mr-3" />
-            <span className="text-gray-700">Gérer utilisateurs</span>
-          </button>
-          <button className="flex items-center p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-green-400 hover:bg-green-50 transition-colors">
-            <BriefcaseIcon className="h-6 w-6 text-green-500 mr-3" />
-            <span className="text-gray-700">Modérer offres</span>
-          </button>
-          <button className="flex items-center p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-purple-400 hover:bg-purple-50 transition-colors">
-            <ChartBarIcon className="h-6 w-6 text-purple-500 mr-3" />
-            <span className="text-gray-700">Analytics</span>
-          </button>
-          <button className="flex items-center p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-red-400 hover:bg-red-50 transition-colors">
-            <BellIcon className="h-6 w-6 text-red-500 mr-3" />
-            <span className="text-gray-700">Signalements</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Graphique de croissance */}
-      <div className="bg-white rounded-lg shadow p-6">
-        <h2 className="text-lg font-semibold text-gray-900 mb-4">
-          Croissance mensuelle
-        </h2>
-        <div className="h-64 flex items-end justify-center space-x-2">
-          {[65, 70, 80, 85, 90, 95, 100].map((height, index) => (
-            <div key={index} className="flex flex-col items-center">
-              <div
-                className="w-8 bg-blue-500 rounded-t"
-                style={{ height: `${height}%` }}
-              ></div>
-              <span className="text-xs text-gray-500 mt-2">
-                {["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul"][index]}
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-
   if (loading) {
     return (
       <div className="container mx-auto px-4 py-8">
@@ -517,7 +399,27 @@ const Dashboard = () => {
       {/* Dashboard spécifique au rôle */}
       {user?.role === "candidate" && <CandidateDashboard />}
       {user?.role === "client" && <ClientDashboard />}
-      {user?.role === "admin" && <AdminDashboard />}
+
+      {/* La logique ici est exactement la même, mais elle utilise les composants importés */}
+      {user?.role !== "admin" && (
+        <>
+          <FloatingFeedbackButton
+            onClick={() => setIsTestimonialModalOpen(true)}
+          />
+
+          {isTestimonialModalOpen && (
+            <TestimonialFormModal
+              onClose={() => setIsTestimonialModalOpen(false)}
+              onSubmitted={() => {
+                setIsTestimonialModalOpen(false);
+                alert(
+                  "Merci pour votre témoignage ! Il sera examiné par notre équipe."
+                );
+              }}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 };

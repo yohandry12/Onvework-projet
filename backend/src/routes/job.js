@@ -8,9 +8,9 @@ module.exports = function (io) {
   const router = express.Router();
 
   // GET /api/jobs - Remplacée par une version gérant la recherche, le filtrage et la pagination.
+
   // router.get("/", async (req, res) => {
   //   try {
-  //     // 1. Récupérer tous les filtres possibles depuis l'URL
   //     const {
   //       search,
   //       category,
@@ -22,72 +22,89 @@ module.exports = function (io) {
   //       limit = 10,
   //     } = req.query;
 
-  //     // 1. Calculer la date d'il y a un mois
-  //     const oneMonthAgo = new Date();
-  //     oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
-
-  //     // 2. Construire l'objet de filtre dynamique
-  //     const filter = {
-  //       $or: [
-  //         { status: "published" },
-  //         { status: "filled", updatedAt: { $gte: oneMonthAgo } }, // 'updatedAt' est mis à jour quand le statut change
-  //       ],
-  //     };
-
-  //     const queryConditions = [filter];
-
-  //     if (search) {
-  //       queryConditions.push({
-  //         $or: [
-  //           { title: { $regex: search, $options: "i" } },
-  //           { description: { $regex: search, $options: "i" } },
-  //           { "requirements.skills": { $regex: search, $options: "i" } },
-  //         ],
-  //       });
-  //     }
-  //     if (category) {
-  //       // Si plusieurs catégories sont envoyées (ex: "cat1,cat2"), on les gère
-  //       filter.category = { $in: category.split(",") };
-  //     }
-  //     if (experienceLevel) {
-  //       filter["requirements.experience"] = { $in: experienceLevel.split(",") };
-  //     }
-  //     if (projectType) {
-  //       filter.type = projectType; // 'Hourly' ou 'Fixed Price'
-  //     }
-
-  //     // Gérer le budget
-  //     if (minBudget || maxBudget) {
-  //       filter["budget.max"] = {};
-  //       if (minBudget) filter["budget.max"].$gte = parseInt(minBudget, 10);
-  //       if (maxBudget) filter["budget.max"].$lte = parseInt(maxBudget, 10);
-  //     }
-
-  //     const finalFilter = { $and: queryConditions };
-
-  //     // 3. Gérer la pagination
   //     const pageNumber = parseInt(page, 10);
   //     const limitNumber = parseInt(limit, 10);
   //     const skip = (pageNumber - 1) * limitNumber;
 
-  //     // 4. Exécuter la requête
-  //     const jobs = await Job.find(filter)
-  //       .populate({
-  //         path: "client._id",
-  //         model: "User",
-  //         select: "profile.company profile.fullName",
-  //       })
-  //       .sort({ createdAt: -1 })
-  //       .skip(skip)
-  //       .limit(limitNumber);
+  //     // --- CONSTRUCTION DE LA PIPELINE D'AGRÉGATION ---
+  //     const pipeline = [];
 
-  //     // Compter le nombre total de résultats pour l'affichage
-  //     const totalResults = await Job.countDocuments(filter);
+  //     // Étape 1: Filtrage initial
+  //     const oneMonthAgo = new Date();
+  //     oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+  //     const matchStage = {
+  //       $match: {
+  //         $or: [
+  //           { status: "published" },
+  //           { status: "filled", updatedAt: { $gte: oneMonthAgo } },
+  //         ],
+  //       },
+  //     };
+  //     if (search) {
+  //       // Pour la recherche plein texte, on doit l'intégrer différemment
+  //       // Assurons-nous que l'index texte existe sur votre schéma Job
+  //       matchStage.$match.$text = { $search: search };
+  //     }
+  //     if (category) {
+  //       matchStage.$match.category = { $in: category.split(",") };
+  //     }
+  //     if (experienceLevel) {
+  //       matchStage.$match["requirements.experience"] = {
+  //         $in: experienceLevel.split(","),
+  //       };
+  //     }
+  //     pipeline.push(matchStage);
 
-  //     // On renvoie les jobs ET le nombre total de résultats
-  //     res.json({ jobs, totalResults });
+  //     // Étape 2: Jointure avec la collection 'applications' pour compter
+  //     pipeline.push({
+  //       $lookup: {
+  //         from: "applications",
+  //         localField: "_id",
+  //         foreignField: "job",
+  //         as: "jobApplications",
+  //       },
+  //     });
+
+  //     // Étape 3: Ajouter le champ 'applicationCount' dynamiquement
+  //     pipeline.push({
+  //       $addFields: {
+  //         applicationCount: { $size: "$jobApplications" },
+  //       },
+  //     });
+
+  //     // Étape 4: Supprimer le champ de jointure qui est lourd et inutile
+  //     pipeline.push({
+  //       $project: {
+  //         jobApplications: 0,
+  //       },
+  //     });
+
+  //     // Étape 5: Gérer le tri
+  //     pipeline.push({ $sort: { createdAt: -1 } });
+
+  //     // Pour compter le total, on a besoin d'une pipeline séparée sans la pagination
+  //     const countPipeline = [...pipeline, { $count: "totalResults" }];
+
+  //     // On ajoute la pagination à la pipeline principale (maintenant 'skip' est défini)
+  //     pipeline.push({ $skip: skip });
+  //     pipeline.push({ $limit: limitNumber });
+
+  //     // Exécution des deux pipelines en parallèle
+  //     const [results, totalCountResult] = await Promise.all([
+  //       Job.aggregate(pipeline),
+  //       Job.aggregate(countPipeline),
+  //     ]);
+
+  //     const totalResults = totalCountResult[0]?.totalResults || 0;
+
+  //     res.json({ jobs: results, totalResults });
   //   } catch (error) {
-  //     logger.error("Erreur chargement jobs:", error);
+  //     // Log de l'erreur complète pour un meilleur débogage
+  //     logger.error("Erreur chargement jobs:", {
+  //       message: error.message,
+  //       stack: error.stack,
+  //       service: "overwork-api",
+  //     });
   //     res
   //       .status(500)
   //       .json({ success: false, error: "Erreur chargement des missions" });
@@ -99,23 +116,18 @@ module.exports = function (io) {
       const {
         search,
         category,
-        experienceLevel, // Nouveau
-        projectType, // Nouveau
-        minBudget, // Nouveau
-        maxBudget, // Nouveau
+        experienceLevel,
         page = 1,
         limit = 10,
       } = req.query;
 
-      // --- CORRECTION : Définir la pagination AVANT de l'utiliser ---
       const pageNumber = parseInt(page, 10);
       const limitNumber = parseInt(limit, 10);
       const skip = (pageNumber - 1) * limitNumber;
 
-      // --- CONSTRUCTION DE LA PIPELINE D'AGRÉGATION ---
       const pipeline = [];
 
-      // Étape 1: Filtrage initial
+      // Étape 1: Filtrage initial (inchangée)
       const oneMonthAgo = new Date();
       oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
       const matchStage = {
@@ -127,8 +139,6 @@ module.exports = function (io) {
         },
       };
       if (search) {
-        // Pour la recherche plein texte, on doit l'intégrer différemment
-        // Assurons-nous que l'index texte existe sur votre schéma Job
         matchStage.$match.$text = { $search: search };
       }
       if (category) {
@@ -141,7 +151,9 @@ module.exports = function (io) {
       }
       pipeline.push(matchStage);
 
-      // Étape 2: Jointure avec la collection 'applications' pour compter
+      // --- CORRECTION : Les DEUX lookups sont nécessaires ---
+
+      // Étape 2: Jointure avec 'applications' pour créer et compter jobApplications
       pipeline.push({
         $lookup: {
           from: "applications",
@@ -151,31 +163,46 @@ module.exports = function (io) {
         },
       });
 
-      // Étape 3: Ajouter le champ 'applicationCount' dynamiquement
+      // Étape 3: Jointure avec 'users' pour "peupler" le client
       pipeline.push({
-        $addFields: {
-          applicationCount: { $size: "$jobApplications" },
+        $lookup: {
+          from: "users",
+          localField: "client._id",
+          foreignField: "_id",
+          as: "clientDetails",
         },
       });
 
-      // Étape 4: Supprimer le champ de jointure qui est lourd et inutile
+      // Étape 4: Ajouter les nouveaux champs et écraser les anciens en une seule étape
+      pipeline.push({
+        $addFields: {
+          // Le champ 'applicationCount' est maintenant calculable
+          applicationCount: { $size: "$jobApplications" },
+          // On remplace 'client._id' par l'objet client complet
+          "client._id": { $arrayElemAt: ["$clientDetails", 0] },
+        },
+      });
+
+      // Étape 5: Nettoyage des champs temporaires et sensibles
       pipeline.push({
         $project: {
           jobApplications: 0,
+          clientDetails: 0,
+          "client._id.password": 0,
+          "client._id.emailVerificationToken": 0,
+          "client._id.passwordResetToken": 0,
+          "client._id.passwordResetExpires": 0,
         },
       });
 
-      // Étape 5: Gérer le tri
+      // Étape 6: Tri et Pagination
       pipeline.push({ $sort: { createdAt: -1 } });
 
-      // Pour compter le total, on a besoin d'une pipeline séparée sans la pagination
       const countPipeline = [...pipeline, { $count: "totalResults" }];
 
-      // On ajoute la pagination à la pipeline principale (maintenant 'skip' est défini)
       pipeline.push({ $skip: skip });
       pipeline.push({ $limit: limitNumber });
 
-      // Exécution des deux pipelines en parallèle
       const [results, totalCountResult] = await Promise.all([
         Job.aggregate(pipeline),
         Job.aggregate(countPipeline),
@@ -185,11 +212,9 @@ module.exports = function (io) {
 
       res.json({ jobs: results, totalResults });
     } catch (error) {
-      // Log de l'erreur complète pour un meilleur débogage
       logger.error("Erreur chargement jobs:", {
         message: error.message,
         stack: error.stack,
-        service: "overwork-api",
       });
       res
         .status(500)
@@ -298,12 +323,11 @@ module.exports = function (io) {
       const limitNumber = parseInt(limit, 10);
       const skip = (pageNumber - 1) * limitNumber;
 
-      // --- ÉTAPE 1 : Obtenir les IDs des jobs du client ---
-      const clientJobIds = await Job.find({ "client._id": clientId }).distinct(
-        "_id"
-      );
+      const allClientJobIds = await Job.find({
+        "client._id": clientId,
+      }).distinct("_id");
 
-      if (clientJobIds.length === 0) {
+      if (allClientJobIds.length === 0) {
         return res.json({
           applications: [],
           totalCount: 0,
@@ -312,79 +336,90 @@ module.exports = function (io) {
         });
       }
 
-      // --- CALCUL DES STATISTIQUES GLOBALES ---
+      // --- LOGIQUE DE FILTRAGE AMÉLIORÉE ---
+      let relevantJobIds = allClientJobIds;
+      const applicationFilter = {};
+
+      if (status && status !== "all") {
+        if (status === "accepted") {
+          // "En mission"
+          relevantJobIds = await Job.find({
+            _id: { $in: allClientJobIds },
+            status: { $ne: "filled" },
+          }).distinct("_id");
+          applicationFilter.status = "accepted";
+        } else if (status === "filled") {
+          // "Terminée"
+          relevantJobIds = await Job.find({
+            _id: { $in: allClientJobIds },
+            status: "filled",
+          }).distinct("_id");
+          applicationFilter.status = "accepted";
+        } else {
+          // "pending", "rejected"
+          applicationFilter.status = status;
+        }
+      }
+      applicationFilter.job = { $in: relevantJobIds };
+
+      // --- Le reste de la logique reste identique ---
       const [pendingCount, acceptedCount] = await Promise.all([
         Application.countDocuments({
-          job: { $in: clientJobIds },
+          job: { $in: allClientJobIds },
           status: "pending",
         }),
         Application.countDocuments({
-          job: { $in: clientJobIds },
+          job: { $in: allClientJobIds },
           status: "accepted",
         }),
       ]);
-
       const stats = {
-        totalJobs: clientJobIds.length,
+        totalJobs: allClientJobIds.length,
         pendingCount,
         acceptedCount,
       };
 
-      // --- ÉTAPE 2 : Construire le filtre de base pour les candidatures ---
-      const applicationFilter = { job: { $in: clientJobIds } };
-
-      // Ajout du filtre par statut
-      if (status && status !== "all") {
-        applicationFilter.status = status;
-      }
-
-      // --- ÉTAPE 3 : Gérer la recherche de manière robuste ---
       if (search) {
-        // On construit le filtre pour trouver les utilisateurs correspondants
         const userSearchFilter = {
-          role: "candidate", // <-- CORRECTION CLÉ : On ne cherche QUE les candidats
+          role: "candidate",
           $or: [
             { "profile.firstName": { $regex: search, $options: "i" } },
             { "profile.lastName": { $regex: search, $options: "i" } },
             { "profile.profession": { $regex: search, $options: "i" } },
           ],
         };
-
         const userIds = await User.find(userSearchFilter).distinct("_id");
-
-        // Si la recherche ne trouve aucun candidat, on s'assure de renvoyer un résultat vide
         if (userIds.length === 0) {
-          return res.json({ applications: [], totalCount: 0, totalPages: 0 });
+          return res.json({
+            applications: [],
+            totalCount: 0,
+            totalPages: 0,
+            stats,
+          });
         }
-
-        // On ajoute le filtre sur l'ID du candidat au filtre principal
         applicationFilter.candidate = { $in: userIds };
       }
 
-      // --- ÉTAPE 4 : Compter et récupérer les candidatures ---
       const totalCount = await Application.countDocuments(applicationFilter);
       const totalPages = Math.ceil(totalCount / limitNumber);
 
       const applications = await Application.find(applicationFilter)
-        .populate({ path: "candidate", model: "User", select: "profile" })
-        .populate({
-          path: "job",
-          model: "Job",
-          select: "title category status",
-        })
+        .populate({ path: "candidate", select: "profile" })
+        .populate({ path: "job", select: "title category status" })
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limitNumber)
         .lean();
 
-      // --- ÉTAPE 5 : Renvoyer la réponse correcte ---
       res.json({ applications, totalCount, totalPages, stats });
     } catch (error) {
       logger.error("Erreur récupération des missions du client:", error);
-      res.status(500).json({
-        success: false,
-        error: "Erreur lors de la récupération de vos missions",
-      });
+      res
+        .status(500)
+        .json({
+          success: false,
+          error: "Erreur lors de la récupération de vos missions",
+        });
     }
   });
 

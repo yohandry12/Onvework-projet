@@ -299,9 +299,15 @@ import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { apiService } from "../services/api";
-import { BriefcaseIcon, HomeIcon, ClockIcon } from "@heroicons/react/outline";
+import {
+  BriefcaseIcon,
+  HomeIcon,
+  ClockIcon,
+  RefreshIcon,
+} from "@heroicons/react/outline";
 import AnimatedIcon from "../components/UI/AnimatedIcon";
 import FreelancerProfileModal from "../components/UI/FreelancerProfileModal";
+import TestimonialsSection from "../pages/TestimonialsSection";
 
 const CategoryCard = ({ name, icon, onClick }) => (
   <button
@@ -315,41 +321,68 @@ const CategoryCard = ({ name, icon, onClick }) => (
   </button>
 );
 
-const JobCard = ({ job }) => (
-  <article className="bg-gray-800/50 rounded-2xl border border-white/10 p-6 hover:border-emerald-400/50 transition-all duration-300 flex flex-col">
-    <div className="flex-1">
-      <h3 className="text-lg font-bold text-white line-clamp-2 mb-3">
-        {job.title}
-      </h3>
-      <p className="text-sm text-gray-400 mb-4 line-clamp-3">
-        {job.description}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {job.requirements?.skills?.slice(0, 4).map((s, i) => (
-          <span
-            key={i}
-            className="text-xs px-3 py-1 rounded-full bg-emerald-400/10 text-emerald-300 font-medium"
+const JobCard = ({ job }) => {
+  const isCompleted = job.status === "filled";
+  const isRepublished = !!job.clonedFrom;
+
+  return (
+    <article className="bg-gray-800/50 rounded-2xl border border-white/10 p-6 hover:border-emerald-400/50 transition-all duration-300 flex flex-col">
+      <div className="flex-1">
+        <div className="flex items-center gap-2 mb-3">
+          <h3
+            className={`text-lg font-bold line-clamp-2 ${
+              isCompleted ? "text-gray-600" : "text-white"
+            }`}
           >
-            {s}
-          </span>
-        ))}
+            <Link to={`/jobs/${job._id}`}>{job.title}</Link>
+          </h3>
+
+          {isRepublished && (
+            <span className="flex items-center bg-purple-100 text-purple-800 text-xs font-medium px-2.5 py-1 rounded-full">
+              <RefreshIcon className="w-4 h-4 mr-1" />
+              Republiée
+            </span>
+          )}
+
+          {isCompleted && (
+            <span className="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-1 rounded-full">
+              Terminée
+            </span>
+          )}
+        </div>
+
+        <p className="text-sm text-gray-400 mb-4 line-clamp-3">
+          {job.description}
+        </p>
+
+        <div className="flex flex-wrap gap-2">
+          {job.requirements?.skills?.slice(0, 4).map((s, i) => (
+            <span
+              key={i}
+              className="text-xs px-3 py-1 rounded-full bg-emerald-400/10 text-emerald-300 font-medium"
+            >
+              {s}
+            </span>
+          ))}
+        </div>
       </div>
-    </div>
-    <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4">
-      <span className="text-sm text-gray-400">
-        {job.client?._id?.profile?.company ||
-          job.client?._id?.profile?.fullName ||
-          "Entreprise inconnue"}
-      </span>
-      <Link
-        to={`/jobs/${job._id}`}
-        className="text-sm px-4 py-2 rounded-lg bg-emerald-400 text-black font-semibold hover:bg-emerald-500"
-      >
-        Voir
-      </Link>
-    </div>
-  </article>
-);
+
+      <div className="mt-6 flex items-center justify-between border-t border-white/10 pt-4">
+        <span className="text-sm text-gray-400">
+          {job.client?._id?.profile?.company ||
+            job.client?._id?.profile?.fullName ||
+            "Entreprise inconnue"}
+        </span>
+        <Link
+          to={`/jobs/${job._id}`}
+          className="text-sm px-4 py-2 rounded-lg bg-emerald-400 text-black font-semibold hover:bg-emerald-500"
+        >
+          Voir
+        </Link>
+      </div>
+    </article>
+  );
+};
 
 const FreelancerCard = ({ user, onViewProfile }) => {
   const title =
@@ -689,6 +722,8 @@ const Home = () => {
                   ))}
             </div>
           </section>
+
+          <TestimonialsSection />
 
           <section className="bg-gradient-to-r from-emerald-500/10 to-purple-500/10 text-white rounded-2xl p-12 text-center border border-white/10">
             <>

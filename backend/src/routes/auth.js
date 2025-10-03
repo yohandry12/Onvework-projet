@@ -5,6 +5,43 @@ const { logger } = require("../utils/logger");
 
 const router = express.Router();
 
+// --- FONCTION D'AMORÇAGE POUR L'ADMINISTRATEUR PAR DÉFAUT ---
+// Cette fonction s'exécutera une fois au démarrage du serveur pour garantir
+// que le compte admin existe.
+const createDefaultAdmin = async () => {
+  try {
+    const adminEmail = process.env.ADMIN_EMAIL || "admin@onvework.com";
+    const adminPassword = process.env.ADMIN_PASSWORD || "adminpassword@25";
+
+    const existingAdmin = await User.findOne({ email: adminEmail });
+
+    if (!existingAdmin) {
+      const adminData = {
+        email: adminEmail,
+        password: adminPassword,
+        role: "admin",
+        profile: {
+          firstName: "Admin",
+          lastName: "Onvework",
+        },
+      };
+      const admin = new User(adminData);
+      await admin.save();
+      logger.info("✅ Compte administrateur par défaut créé avec succès.");
+      logger.info(`   Email: ${adminEmail}`);
+      logger.info(`   Mot de passe: ${adminPassword}`);
+    }
+  } catch (error) {
+    logger.error(
+      "❌ Erreur lors de la création du compte admin par défaut:",
+      error
+    );
+  }
+};
+
+// On appelle la fonction au moment où le fichier est chargé par Node.js
+createDefaultAdmin();
+
 // POST /api/auth/register - Inscription
 router.post("/register", async (req, res) => {
   try {
@@ -78,12 +115,6 @@ router.post("/register", async (req, res) => {
           commercialName: profileData.commercialName,
           phone: profileData.phone,
           location: profileData.location,
-        };
-        break;
-      case "admin":
-        userData.profile = {
-          firstName: profileData.firstName,
-          lastName: profileData.lastName,
         };
         break;
       default:
@@ -166,6 +197,58 @@ router.post("/login", async (req, res) => {
     res
       .status(500)
       .json({ success: false, error: "Erreur lors de la connexion" });
+  }
+});
+
+// --- NOUVELLE ROUTE : POST /api/auth/admin/login ---
+router.post("/admin/login", async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    // 1. Trouver l'utilisateur par email
+    const user = await User.findOne({
+      email: String(email).toLowerCase(),
+    }).select("+password");
+    if (!user) {
+      return res
+        .status(401)
+        .json({ success: false, error: "Email ou mot de passe invalide." });
+    }
+
+    // 2. Vérifier que l'utilisateur est bien un admin
+    if (user.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        error: "Accès non autorisé à l'espace administration.",
+      });
+    }
+
+    // 3. Vérifier le mot de passe
+    const isMatch = await user.matchPassword(password);
+    if (!isMatch) {
+      return res
+        .status(401)
+        .json({ success: false, error: "Email ou mot de passe invalide." });
+    }
+
+    // 4. Créer et envoyer le token JWT
+    const token = generateToken(user._id);
+    user.lastLogin = new Date();
+    await user.save();
+
+    logger.info("Administrateur connecté:", { userId: user._id });
+
+    res.json({
+      success: true,
+      message: "Connexion administrateur réussie",
+      user: user.getPublicProfile(),
+      token,
+    });
+  } catch (error) {
+    logger.error("Erreur connexion admin:", error);
+    res
+      .status(500)
+      .json({ success: false, error: "Erreur serveur lors de la connexion." });
   }
 });
 

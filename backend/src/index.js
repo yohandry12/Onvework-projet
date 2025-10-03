@@ -20,6 +20,8 @@ const applicationsRouter = require("./routes/applications");
 const dashboardRouter = require("./routes/dashboard");
 const userRoutes = require("./routes/users");
 const filesRouter = require("./routes/files");
+const testimonialRoutes = require("./routes/testimonials");
+const reportRoutes = require("./routes/reports");
 // const uploadRoutes = require('./routes/upload');
 
 // --- CORRECTION: Centraliser la liste des origines autorisées ---
@@ -65,7 +67,6 @@ const limiter = rateLimit({
 });
 app.use("/api/", limiter);
 
-// Rate limiting spécifique pour l'auth
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 305, // 5 tentatives de connexion
@@ -91,7 +92,7 @@ const connectDB = async () => {
 app.get("/api/health", (req, res) => {
   res.json({
     status: "OK",
-    message: "Overwork API fonctionne",
+    message: "Onvework API fonctionne",
     timestamp: new Date().toISOString(),
   });
 });
@@ -103,6 +104,9 @@ app.use("/api/applications", applicationsRouter(io));
 app.use("/api/dashboard", dashboardRouter(io));
 app.use("/api/users", userRoutes(io));
 app.use("/api/files", filesRouter);
+app.use("/api/testimonials", testimonialRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/uploads", express.static(path.join(__dirname, "..", "uploads")));
 // WebSocket pour notifications temps réel
 io.on("connection", (socket) => {
   logger.info("Utilisateur connecté:", socket.id);
